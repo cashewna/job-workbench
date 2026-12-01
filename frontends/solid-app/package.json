@@ -1,0 +1,25 @@
+{
+  "name": "@job-workbench/solid-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "vite build",
+    "preview": "vite preview --port 4174",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@job-workbench/api-client": "*",
+    "@job-workbench/quick-apply": "*",
+    "@job-workbench/ui-tokens": "*",
+    "@solidjs/web": "^2.0.0",
+    "solid-js": "2.0.4"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.26.0",
+    "@solidjs/babel-plugin": "^2.0.0",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "vite": "^8.4.0"
+  }
+}
