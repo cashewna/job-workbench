@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import {
   WorkbenchApiClient,
   resolveApiBaseUrl,
@@ -12,15 +12,28 @@ import {
 } from '@job-workbench/api-client';
 import { AddJobModal } from './components/AddJobModal.tsx';
 import { ApplyModal } from './components/ApplyModal.tsx';
+import { CommandPalette } from './components/CommandPalette.tsx';
 import { EffortModal } from './components/EffortModal.tsx';
 import { IntelModal } from './components/IntelModal.tsx';
 import { JobCard } from './components/JobCard.tsx';
+import { JobInspector } from './components/JobInspector.tsx';
 import { QuickSwapDrawer } from './components/QuickSwapDrawer.tsx';
 import { SettingsModal } from './components/SettingsModal.tsx';
 
 const SECTORS: readonly (Sector | '')[] = ['', 'Tech', 'Office Admin', 'Retail', 'Other'];
 const TRIAGES: readonly (TriageStatus | '')[] = ['', 'Todo', 'Saved', 'Skip'];
 const PAGE_STEP = 50;
+const THEME_STORAGE_KEY = 'jw-solid-theme';
+
+function getInitialTheme(): 'light' | 'dark' {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // Ignore storage access errors in restricted contexts
+  }
+  return 'dark';
+}
 
 export function App() {
   const client = new WorkbenchApiClient(
@@ -28,7 +41,7 @@ export function App() {
   );
 
   const [runtime, setRuntime] = createSignal('connecting...');
-  const [theme, setTheme] = createSignal<'light' | 'dark'>('light');
+  const [theme, setTheme] = createSignal<'light' | 'dark'>(getInitialTheme());
   const [jobs, setJobs] = createSignal<JobRecord[]>([]);
   const [counts, setCounts] = createSignal<CatalogCounts | null>(null);
   const [monthApplied, setMonthApplied] = createSignal(0);
@@ -50,6 +63,8 @@ export function App() {
   const [sort, setSort] = createSignal<JobSort>('rating');
   const [pageLimit, setPageLimit] = createSignal(PAGE_STEP);
 
+  const [selectedJobId, setSelectedJobId] = createSignal<string | null>(null);
+  const [showCommandPalette, setShowCommandPalette] = createSignal(false);
   const [showAddModal, setShowAddModal] = createSignal(false);
   const [applyTarget, setApplyTarget] = createSignal<{ open: boolean; job: JobRecord | null }>({
     open: false,
@@ -60,6 +75,8 @@ export function App() {
   const [profile, setProfile] = createSignal<ProfileResponse | null>(null);
   const [quickSwapJob, setQuickSwapJob] = createSignal<JobRecord | null>(null);
   const [intelJob, setIntelJob] = createSignal<JobRecord | null>(null);
+
+  let searchInputRef: HTMLInputElement | undefined;
 
   const homeLabel = () => profile()?.locationLabels.homeLabel || 'Local Zone';
   const metroLabel = () => profile()?.locationLabels.metroLabel || 'Direct Transit';
@@ -81,6 +98,11 @@ export function App() {
     () => theme(),
     (t) => {
       document.documentElement.setAttribute('data-theme', t);
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, t);
+      } catch {
+        // Ignore storage errors
+      }
     },
   );
 
@@ -159,6 +181,13 @@ export function App() {
   const shownJobs = createMemo(() => jobs().slice(0, pageLimit()));
   const hasMore = createMemo(() => jobs().length > pageLimit());
 
+  const selectedJob = createMemo(() => {
+    const list = shownJobs();
+    if (list.length === 0) return null;
+    const currentId = selectedJobId();
+    return list.find((j) => j.id === currentId) ?? list[0];
+  });
+
   async function handleTriage(jobId: string, status: TriageStatus) {
     setBusyJobId(jobId);
     try {
@@ -203,22 +232,203 @@ export function App() {
     setPageLimit(PAGE_STEP);
   }
 
+  function anyOverlayOpen() {
+    return (
+      showCommandPalette() ||
+      showAddModal() ||
+      applyTarget().open ||
+      showEffortModal() ||
+      showSettingsModal() ||
+      quickSwapJob() !== null ||
+      intelJob() !== null
+    );
+  }
+
+  function closeTopOverlay() {
+    if (showCommandPalette()) setShowCommandPalette(false);
+    else if (intelJob()) setIntelJob(null);
+    else if (quickSwapJob()) setQuickSwapJob(null);
+    else if (applyTarget().open) setApplyTarget({ open: false, job: null });
+    else if (showAddModal()) setShowAddModal(false);
+    else if (showEffortModal()) setShowEffortModal(false);
+    else if (showSettingsModal()) setShowSettingsModal(false);
+  }
+
+  createEffect(
+    () => true,
+    () => {
+      const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCommandPalette((v) => !v);
+        return;
+      }
+
+      if (e.key === 'Escape' && anyOverlayOpen()) {
+        e.preventDefault();
+        closeTopOverlay();
+        return;
+      }
+
+      if (anyOverlayOpen()) return;
+
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+
+      if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef?.focus();
+        return;
+      }
+
+      const list = shownJobs();
+      const current = selectedJob();
+      if (list.length === 0 || !current) return;
+
+      const idx = list.findIndex((j) => j.id === current.id);
+      const key = e.key.toLowerCase();
+
+      if (key === 'j' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const next = list[Math.min(list.length - 1, idx + 1)];
+        if (next) setSelectedJobId(next.id);
+      } else if (key === 'k' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const prev = list[Math.max(0, idx - 1)];
+        if (prev) setSelectedJobId(prev.id);
+      } else if (key === 's') {
+        e.preventDefault();
+        void handleTriage(current.id, 'Saved');
+      } else if (key === 'x') {
+        e.preventDefault();
+        void handleTriage(current.id, 'Skip');
+      } else if (key === 't') {
+        e.preventDefault();
+        void handleTriage(current.id, 'Todo');
+      } else if (key === 'q') {
+        e.preventDefault();
+        setQuickSwapJob(current);
+      } else if (key === 'i') {
+        e.preventDefault();
+        setIntelJob(current);
+      } else if (key === 'a') {
+        e.preventDefault();
+        setApplyTarget({ open: true, job: current });
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    onCleanup(() => window.removeEventListener('keydown', onKeyDown));
+    },
+  );
+
   return (
-    <div class="wrap">
-      <header class="card header-card">
-        <div class="header-top">
-          <div class="header-title-block">
-            <div class="title-row">
-              <h1>job-workbench</h1>
-              <span class="badge badge-accent" data-testid="runtime-badge">
-                {runtime()}
-              </span>
-              <span class="badge">SolidJS 2</span>
-            </div>
-            <p class="subtitle">
-              Job triage ({homeLabel()} / {metroLabel()}), portal lookup, effort PDF export, and Quick-Swap kit.
-            </p>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="brand-mark" aria-hidden="true">JW</div>
+          <h1 class="brand-title">job-workbench</h1>
+          <span class="runtime-pill">
+            <span class="status-dot" aria-hidden="true" />
+            <span data-testid="runtime-badge">{runtime()}</span>
+          </span>
+          <span class="badge">SolidJS 2</span>
+        </div>
+
+        <button
+          type="button"
+          class="cmd-trigger"
+          data-testid="btn-command-palette"
+          onClick={() => setShowCommandPalette(true)}
+        >
+          <span class="cmd-trigger-text">Jump to job or command…</span>
+          <span class="kbd">⌘K</span>
+        </button>
+
+        <div class="topbar-right">
+          <div class="kpi-strip">
+            <span class="kpi-item">
+              Total <strong data-testid="kpi-total">{counts()?.total ?? 0}</strong>
+            </span>
+            <span class="kpi-item success">
+              Fresh <strong data-testid="kpi-fresh">{counts()?.fresh ?? 0}</strong>
+            </span>
+            <span class="kpi-item warning">
+              Urgent <strong data-testid="kpi-urgent">{counts()?.urgent ?? 0}</strong>
+            </span>
+            <span class="kpi-item accent">
+              <span data-testid="kpi-hills-label">{homeLabel()}</span>{' '}
+              <strong data-testid="kpi-hills">{counts()?.hills ?? 0}</strong>
+            </span>
+            <span class="kpi-item">
+              Applied <strong data-testid="kpi-month-applied">{monthApplied()}</strong>
+            </span>
           </div>
+
+          <button
+            type="button"
+            class="btn"
+            data-testid="btn-refresh"
+            onClick={() => {
+              void loadHealth();
+              void loadProfile();
+              void loadCatalog();
+            }}
+          >
+            Refresh
+          </button>
+          <button
+            type="button"
+            class="btn"
+            data-testid="btn-scrape"
+            disabled={scraping()}
+            onClick={() => void handleScrape()}
+          >
+            {scraping() ? 'Scraping...' : 'Scrape SEEK'}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            data-testid="btn-open-effort"
+            onClick={() => setShowEffortModal(true)}
+          >
+            Effort Report
+          </button>
+          <button
+            type="button"
+            class="btn"
+            data-testid="btn-open-settings"
+            onClick={() => setShowSettingsModal(true)}
+          >
+            Settings
+          </button>
+          <a
+            class="btn"
+            data-testid="btn-export-tracker"
+            href={client.trackerMdUrl()}
+            download="applications.md"
+          >
+            Export MD
+          </a>
+          <a
+            class="btn"
+            data-testid="btn-export-csv"
+            href={client.jobsCsvUrl()}
+            download="jobs.csv"
+          >
+            Export CSV
+          </a>
+          <button
+            type="button"
+            class="btn btn-primary"
+            data-testid="btn-open-add-job"
+            onClick={() => setShowAddModal(true)}
+          >
+            + Add Job
+          </button>
 
           <button
             type="button"
@@ -251,142 +461,10 @@ export function App() {
             </span>
           </button>
         </div>
-
-        <div class="header-actions">
-          <button
-            type="button"
-            class="btn"
-            data-testid="btn-refresh"
-            onClick={() => {
-              void loadHealth();
-              void loadProfile();
-              void loadCatalog();
-            }}
-          >
-            Refresh
-          </button>
-            <button
-              type="button"
-              class="btn"
-              data-testid="btn-scrape"
-              disabled={scraping()}
-              onClick={() => void handleScrape()}
-            >
-              {scraping() ? 'Scraping...' : 'Scrape SEEK'}
-            </button>
-            <button
-              type="button"
-              class="btn btn-primary"
-              data-testid="btn-open-add-job"
-              onClick={() => setShowAddModal(true)}
-            >
-              Add Job
-            </button>
-            <button
-              type="button"
-              class="btn"
-              data-testid="btn-open-effort"
-              onClick={() => setShowEffortModal(true)}
-            >
-              Effort Report
-            </button>
-            <button
-              type="button"
-              class="btn"
-              data-testid="btn-open-settings"
-              onClick={() => setShowSettingsModal(true)}
-            >
-              Settings
-            </button>
-            <a
-              class="btn"
-              data-testid="btn-export-tracker"
-              href={client.trackerMdUrl()}
-              download="applications.md"
-            >
-              Export Tracker MD
-            </a>
-            <a
-              class="btn"
-              data-testid="btn-export-csv"
-              href={client.jobsCsvUrl()}
-              download="jobs.csv"
-            >
-              Export CSV
-            </a>
-        </div>
-
-        <div class="kpi-grid">
-          <div class="kpi">
-            <div class="kpi-label">Total Jobs</div>
-            <div class="kpi-val" data-testid="kpi-total">
-              {counts()?.total ?? 0}
-            </div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-label">Fresh (&le; 48h)</div>
-            <div class="kpi-val success" data-testid="kpi-fresh">
-              {counts()?.fresh ?? 0}
-            </div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-label">Urgent</div>
-            <div class="kpi-val warning" data-testid="kpi-urgent">
-              {counts()?.urgent ?? 0}
-            </div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-label" data-testid="kpi-hills-label">{homeLabel()}</div>
-            <div class="kpi-val accent" data-testid="kpi-hills">
-              {counts()?.hills ?? 0}
-            </div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-label">Month Applied</div>
-            <div class="kpi-val" data-testid="kpi-month-applied">
-              {monthApplied()}
-            </div>
-          </div>
-        </div>
-
-        <Show when={resumes().length > 0}>
-          <div class="resume-section">
-            <div class="resume-head">
-              <strong>Track Resumes</strong>
-              <span class="group-label">Pre-compiled PDFs served from backend</span>
-            </div>
-            <div class="resume-grid">
-              <For each={resumes()}>
-                {(resume) => (
-                  <div class="resume-card">
-                    <div class="resume-title-row">
-                      <span class="resume-title">{resume.key}</span>
-                      <span class={`badge${resume.exists ? ' badge-success' : ' badge-warning'}`}>
-                        {resume.exists ? 'Ready' : 'Missing'}
-                      </span>
-                    </div>
-                    <p class="resume-desc">{resume.subtitle}</p>
-                    <div class="btn-row">
-                      <a
-                        class="btn"
-                        data-testid={`resume-link-${resume.key}`}
-                        href={client.resumeUrl(resume.file)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {resume.file}
-                      </a>
-                    </div>
-                  </div>
-                )}
-              </For>
-            </div>
-          </div>
-        </Show>
       </header>
 
-      <section class="card toolbar" aria-label="Job filters">
-        <div class="filter-row">
+      <section class="subbar" aria-label="Job filters and resumes">
+        <div class="subbar-row">
           <div class="pill-group">
             <span class="group-label">Sector</span>
             <For each={SECTORS}>
@@ -407,10 +485,28 @@ export function App() {
                 );
               }}
             </For>
-          </div>
 
-          <div class="pill-group">
-            <span class="group-label">Flags</span>
+            <span class="group-label" style={{ 'margin-left': '8px' }}>Triage</span>
+            <For each={TRIAGES}>
+              {(item) => {
+                const testId = item ? `filter-triage-${item}` : 'filter-triage-all';
+                return (
+                  <button
+                    type="button"
+                    class={`btn btn-pill${triage() === item ? ' btn-active' : ''}`}
+                    data-testid={testId}
+                    onClick={() => {
+                      setTriage(item);
+                      setPageLimit(PAGE_STEP);
+                    }}
+                  >
+                    {item || 'All'}
+                  </button>
+                );
+              }}
+            </For>
+
+            <span class="group-label" style={{ 'margin-left': '8px' }}>Flags</span>
             <button
               type="button"
               class={`btn btn-pill${hills() ? ' btn-active' : ''}`}
@@ -456,36 +552,13 @@ export function App() {
               Urgent ({counts()?.urgent ?? 0})
             </button>
           </div>
-        </div>
-
-        <div class="filter-row bordered">
-          <div class="pill-group">
-            <span class="group-label">Triage</span>
-            <For each={TRIAGES}>
-              {(item) => {
-                const testId = item ? `filter-triage-${item}` : 'filter-triage-all';
-                return (
-                  <button
-                    type="button"
-                    class={`btn btn-pill${triage() === item ? ' btn-active' : ''}`}
-                    data-testid={testId}
-                    onClick={() => {
-                      setTriage(item);
-                      setPageLimit(PAGE_STEP);
-                    }}
-                  >
-                    {item || 'All'}
-                  </button>
-                );
-              }}
-            </For>
-          </div>
 
           <div class="btn-row">
             <input
+              ref={searchInputRef}
               type="search"
-              class="input"
-              placeholder="Search role, company, location..."
+              class="input search-input"
+              placeholder="Search role, company, suburb (/)"
               data-testid="filter-search"
               value={search()}
               onInput={(e) => {
@@ -522,7 +595,12 @@ export function App() {
               <option value="closes">Sort: Closing Soon</option>
               <option value="posted">Sort: Most Recent</option>
             </select>
-            <button type="button" class="btn" data-testid="btn-reset-filters" onClick={resetFilters}>
+            <button
+              type="button"
+              class="btn btn-xs"
+              data-testid="btn-reset-filters"
+              onClick={resetFilters}
+            >
               Reset
             </button>
             <span class="badge" data-testid="jobs-shown-count">
@@ -531,51 +609,133 @@ export function App() {
             </span>
           </div>
         </div>
+
+        <Show when={resumes().length > 0}>
+          <div class="subbar-row">
+            <div class="resume-strip">
+              <span class="group-label">Resumes</span>
+              <For each={resumes()}>
+                {(resume) => (
+                  <a
+                    class="resume-chip"
+                    data-testid={`resume-link-${resume.key}`}
+                    href={client.resumeUrl(resume.file)}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={`${resume.key}: ${resume.file}`}
+                  >
+                    <span class={resume.exists ? 'dot-ready' : 'dot-missing'} />
+                    <strong style={{ color: 'var(--fg)' }}>{resume.key}</strong>
+                    <span class="resume-chip-file">{resume.file}</span>
+                  </a>
+                )}
+              </For>
+            </div>
+            <div class="pill-group" style={{ color: 'var(--muted)', 'font-size': '11px' }}>
+              <span><span class="kbd">J</span>/<span class="kbd">K</span> nav</span>
+              <span><span class="kbd">S</span> save</span>
+              <span><span class="kbd">X</span> skip</span>
+              <span><span class="kbd">Q</span> drawer</span>
+              <span><span class="kbd">A</span> apply</span>
+            </div>
+          </div>
+        </Show>
       </section>
 
       <Show when={errorMsg()}>
-        {(msg) => <div class="error-banner">{msg()}</div>}
+        {(msg) => (
+          <div style={{ padding: '8px 14px 0' }}>
+            <div class="error-banner">{msg()}</div>
+          </div>
+        )}
       </Show>
 
-      <main class="job-list">
-        <Show
-          when={!(loading() && jobs().length === 0)}
-          fallback={<div class="card empty-state">Loading catalog...</div>}
-        >
-          <Show
-            when={shownJobs().length > 0}
-            fallback={<div class="card empty-state">No jobs match the current filters.</div>}
-          >
-            <For each={shownJobs()}>
-              {(job) => (
-                <JobCard
-                  job={job}
-                  homeLabel={homeLabel()}
-                  metroLabel={metroLabel()}
-                  busy={busyJobId() === job.id}
-                  onTriage={(id, status) => void handleTriage(id, status)}
-                  onQuickSwap={(target) => setQuickSwapJob(target)}
-                  onLogApply={(target) => setApplyTarget({ open: true, job: target })}
-                  onIntel={(target) => setIntelJob(target)}
-                />
-              )}
-            </For>
-          </Show>
-        </Show>
-
-        <Show when={hasMore()}>
-          <div class="load-more-row">
-            <button
-              type="button"
-              class="btn"
-              data-testid="btn-load-more"
-              onClick={() => setPageLimit((prev) => prev + PAGE_STEP)}
-            >
-              Load More Jobs
-            </button>
+      <div class="split-workspace">
+        <main class="queue-pane">
+          <div class="queue-meta-bar">
+            <span>Triage Queue · {shownJobs().length}{hasMore() ? '+' : ''} jobs</span>
+            <span>Click row or use J / K</span>
           </div>
-        </Show>
-      </main>
+
+          <div class="queue-scroll">
+            <Show
+              when={!(loading() && jobs().length === 0)}
+              fallback={<div class="empty-state">Loading catalog...</div>}
+            >
+              <Show
+                when={shownJobs().length > 0}
+                fallback={<div class="empty-state">No jobs match the current filters.</div>}
+              >
+                <For each={shownJobs()}>
+                  {(job) => (
+                    <JobCard
+                      job={job}
+                      homeLabel={homeLabel()}
+                      metroLabel={metroLabel()}
+                      busy={busyJobId() === job.id}
+                      selected={selectedJob()?.id === job.id}
+                      onSelect={(target) => setSelectedJobId(target.id)}
+                      onTriage={(id, status) => void handleTriage(id, status)}
+                      onQuickSwap={(target) => setQuickSwapJob(target)}
+                      onLogApply={(target) => setApplyTarget({ open: true, job: target })}
+                      onIntel={(target) => setIntelJob(target)}
+                    />
+                  )}
+                </For>
+              </Show>
+            </Show>
+
+            <Show when={hasMore()}>
+              <div class="load-more-row">
+                <button
+                  type="button"
+                  class="btn"
+                  data-testid="btn-load-more"
+                  onClick={() => setPageLimit((prev) => prev + PAGE_STEP)}
+                >
+                  Load More Jobs
+                </button>
+              </div>
+            </Show>
+          </div>
+        </main>
+
+        <JobInspector
+          job={selectedJob()}
+          client={client}
+          profile={profile()}
+          resumes={resumes()}
+          homeLabel={homeLabel()}
+          metroLabel={metroLabel()}
+          busy={selectedJob() ? busyJobId() === selectedJob()!.id : false}
+          onTriage={(id, status) => void handleTriage(id, status)}
+          onLogApply={(target) => setApplyTarget({ open: true, job: target })}
+          onOpenQuickSwap={(target) => setQuickSwapJob(target)}
+          onOpenIntel={(target) => setIntelJob(target)}
+          onIntelSaved={(updated) => {
+            setJobs((prev) => prev.map((j) => (j.id === updated.id ? updated : j)));
+            notify(`Saved intel for ${updated.company}`);
+          }}
+          onNotify={notify}
+        />
+      </div>
+
+      <Show when={showCommandPalette()}>
+        <CommandPalette
+          client={client}
+          jobs={jobs()}
+          resumes={resumes()}
+          theme={theme()}
+          onClose={() => setShowCommandPalette(false)}
+          onSelectJob={(job) => setSelectedJobId(job.id)}
+          onScrape={() => void handleScrape()}
+          onAddJob={() => setShowAddModal(true)}
+          onEffort={() => setShowEffortModal(true)}
+          onSettings={() => setShowSettingsModal(true)}
+          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+          onResetFilters={resetFilters}
+        />
+      </Show>
 
       <Show when={showAddModal()}>
         <AddJobModal
@@ -583,6 +743,7 @@ export function App() {
           onClose={() => setShowAddModal(false)}
           onCreated={(job) => {
             setShowAddModal(false);
+            setSelectedJobId(job.id);
             notify(`Added ${job.company} - ${job.role}`);
             void loadCatalog();
           }}

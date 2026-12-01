@@ -31,13 +31,18 @@ test.describe.serial('job-workbench cross-stack parity', () => {
 
     const themeToggle = page.getByTestId('theme-toggle');
     await expect(themeToggle).toHaveAttribute('role', 'switch');
-    await expect(themeToggle).toHaveAttribute('aria-checked', 'false');
+    const initialChecked = await themeToggle.getAttribute('aria-checked');
+    expect(initialChecked === 'true' || initialChecked === 'false').toBe(true);
+    const initialTheme = initialChecked === 'true' ? 'dark' : 'light';
+    const flippedTheme = initialChecked === 'true' ? 'light' : 'dark';
+    const flippedChecked = initialChecked === 'true' ? 'false' : 'true';
+    await expect(page.locator('html')).toHaveAttribute('data-theme', initialTheme);
     await themeToggle.click();
-    await expect(themeToggle).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(themeToggle).toHaveAttribute('aria-checked', flippedChecked);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', flippedTheme);
     await themeToggle.click();
-    await expect(themeToggle).toHaveAttribute('aria-checked', 'false');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(themeToggle).toHaveAttribute('aria-checked', initialChecked!);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', initialTheme);
 
     await page.getByTestId('filter-hills').click();
     await page.getByTestId('filter-sort').selectOption('fit');

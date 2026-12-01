@@ -91,7 +91,7 @@ export function QuickSwapDrawer(props: QuickSwapDrawerProps) {
           />
         </div>
 
-        <div class="field" style={{ flex: 1 }}>
+        <div class="field qs-cl-field">
           <label for="qs-cl-text">Cover Letter</label>
           <textarea
             id="qs-cl-text"
