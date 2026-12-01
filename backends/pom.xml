@@ -13,6 +13,7 @@
     <modules>
         <module>core-domain</module>
         <module>spring-boot-app</module>
+        <module>quarkus-app</module>
     </modules>
 
     <properties>
