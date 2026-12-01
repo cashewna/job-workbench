@@ -18,7 +18,7 @@ import { JobCard } from './components/JobCard.tsx';
 import { QuickSwapDrawer } from './components/QuickSwapDrawer.tsx';
 import { SettingsModal } from './components/SettingsModal.tsx';
 
-const SECTORS: readonly (Sector | '')[] = ['', 'Tech', 'Office Admin', 'Retail'];
+const SECTORS: readonly (Sector | '')[] = ['', 'Tech', 'Office Admin', 'Retail', 'Other'];
 const TRIAGES: readonly (TriageStatus | '')[] = ['', 'Todo', 'Saved', 'Skip'];
 const PAGE_STEP = 50;
 
@@ -201,7 +201,7 @@ export function App() {
     <div className="wrap">
       <header className="card header-card">
         <div className="header-top">
-          <div>
+          <div className="header-title-block">
             <div className="title-row">
               <h1>job-workbench</h1>
               <span className="badge badge-accent" data-testid="runtime-badge">
@@ -214,26 +214,50 @@ export function App() {
             </p>
           </div>
 
-          <div className="header-actions">
-            <button
-              type="button"
-              className="btn"
-              data-testid="theme-toggle"
-              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-            >
-              {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              data-testid="btn-refresh"
-              onClick={() => {
-                void loadHealth();
-                void loadCatalog();
-              }}
-            >
-              Refresh
-            </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={theme === 'dark'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Dark mode (switch to light)' : 'Light mode (switch to dark)'}
+            className="theme-toggle"
+            data-testid="theme-toggle"
+            data-theme-mode={theme}
+            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+          >
+            <span className="theme-toggle-track" aria-hidden="true">
+              <svg className="theme-toggle-track-icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+              <svg className="theme-toggle-track-icon moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </span>
+            <span className="theme-toggle-thumb" aria-hidden="true">
+              <svg className="theme-toggle-icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+              <svg className="theme-toggle-icon moon" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </span>
+          </button>
+        </div>
+
+        <div className="header-actions">
+          <button
+            type="button"
+            className="btn"
+            data-testid="btn-refresh"
+            onClick={() => {
+              void loadHealth();
+              void loadCatalog();
+            }}
+          >
+            Refresh
+          </button>
             <button
               type="button"
               className="btn"
@@ -283,7 +307,6 @@ export function App() {
             >
               Export CSV
             </a>
-          </div>
         </div>
 
         <div className="kpi-grid">

@@ -36,7 +36,7 @@ const PAGE_STEP = 50;
     <div class="wrap">
       <header class="card header-card">
         <div class="header-top">
-          <div>
+          <div class="header-title-block">
             <div class="title-row">
               <h1>job-workbench</h1>
               <span class="badge badge-accent" data-testid="runtime-badge">{{ runtime() }}</span>
@@ -47,53 +47,81 @@ const PAGE_STEP = 50;
             </p>
           </div>
 
-          <div class="header-actions">
-            <button type="button" class="btn" data-testid="theme-toggle" (click)="toggleTheme()">
-              {{ theme() === 'dark' ? 'Light Mode' : 'Dark Mode' }}
-            </button>
-            <button type="button" class="btn" data-testid="btn-refresh" (click)="refreshAll()">
-              Refresh
-            </button>
-            <button
-              type="button"
-              class="btn"
-              data-testid="btn-scrape"
-              [disabled]="scraping()"
-              (click)="handleScrape()"
-            >
-              {{ scraping() ? 'Scraping...' : 'Scrape SEEK' }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-primary"
-              data-testid="btn-open-add-job"
-              (click)="showAddModal.set(true)"
-            >
-              Add Job
-            </button>
-            <button
-              type="button"
-              class="btn"
-              data-testid="btn-open-effort"
-              (click)="showEffortModal.set(true)"
-            >
-              Effort Report
-            </button>
-            <button
-              type="button"
-              class="btn"
-              data-testid="btn-open-settings"
-              (click)="showSettingsModal.set(true)"
-            >
-              Settings
-            </button>
-            <a class="btn" data-testid="btn-export-tracker" [href]="client.trackerMdUrl()" download="applications.md">
-              Export Tracker MD
-            </a>
-            <a class="btn" data-testid="btn-export-csv" [href]="client.jobsCsvUrl()" download="jobs.csv">
-              Export CSV
-            </a>
-          </div>
+          <button
+            type="button"
+            role="switch"
+            [attr.aria-checked]="theme() === 'dark'"
+            [attr.aria-label]="theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+            [attr.title]="theme() === 'dark' ? 'Dark mode (switch to light)' : 'Light mode (switch to dark)'"
+            class="theme-toggle"
+            data-testid="theme-toggle"
+            [attr.data-theme-mode]="theme()"
+            (click)="toggleTheme()"
+          >
+            <span class="theme-toggle-track" aria-hidden="true">
+              <svg class="theme-toggle-track-icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+              <svg class="theme-toggle-track-icon moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </span>
+            <span class="theme-toggle-thumb" aria-hidden="true">
+              <svg class="theme-toggle-icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+              <svg class="theme-toggle-icon moon" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </span>
+          </button>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" class="btn" data-testid="btn-refresh" (click)="refreshAll()">
+            Refresh
+          </button>
+          <button
+            type="button"
+            class="btn"
+            data-testid="btn-scrape"
+            [disabled]="scraping()"
+            (click)="handleScrape()"
+          >
+            {{ scraping() ? 'Scraping...' : 'Scrape SEEK' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            data-testid="btn-open-add-job"
+            (click)="showAddModal.set(true)"
+          >
+            Add Job
+          </button>
+          <button
+            type="button"
+            class="btn"
+            data-testid="btn-open-effort"
+            (click)="showEffortModal.set(true)"
+          >
+            Effort Report
+          </button>
+          <button
+            type="button"
+            class="btn"
+            data-testid="btn-open-settings"
+            (click)="showSettingsModal.set(true)"
+          >
+            Settings
+          </button>
+          <a class="btn" data-testid="btn-export-tracker" [href]="client.trackerMdUrl()" download="applications.md">
+            Export Tracker MD
+          </a>
+          <a class="btn" data-testid="btn-export-csv" [href]="client.jobsCsvUrl()" download="jobs.csv">
+            Export CSV
+          </a>
         </div>
 
         <div class="kpi-grid">
@@ -353,7 +381,7 @@ const PAGE_STEP = 50;
 export class AppComponent implements OnInit {
   protected readonly client = new WorkbenchApiClient(resolveApiBaseUrl());
 
-  protected readonly sectors: readonly (Sector | '')[] = ['', 'Tech', 'Office Admin', 'Retail'];
+  protected readonly sectors: readonly (Sector | '')[] = ['', 'Tech', 'Office Admin', 'Retail', 'Other'];
   protected readonly triages: readonly (TriageStatus | '')[] = ['', 'Todo', 'Saved', 'Skip'];
 
   protected readonly runtime = signal('connecting...');

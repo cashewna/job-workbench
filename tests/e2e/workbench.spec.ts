@@ -23,8 +23,21 @@ test.describe.serial('job-workbench cross-stack parity', () => {
     await expect(page.getByTestId('job-card')).toHaveCount(50);
     await expect(page.getByTestId('btn-load-more')).toBeVisible();
 
+    await page.getByTestId('filter-sector-Other').click();
+    await expect(page.getByTestId('filter-sector-Other')).toHaveClass(/btn-active/);
+
     await page.getByTestId('filter-sector-Tech').click();
     await expect(page.getByTestId('filter-sector-Tech')).toHaveClass(/btn-active/);
+
+    const themeToggle = page.getByTestId('theme-toggle');
+    await expect(themeToggle).toHaveAttribute('role', 'switch');
+    await expect(themeToggle).toHaveAttribute('aria-checked', 'false');
+    await themeToggle.click();
+    await expect(themeToggle).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await themeToggle.click();
+    await expect(themeToggle).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
     await page.getByTestId('filter-hills').click();
     await page.getByTestId('filter-sort').selectOption('fit');
