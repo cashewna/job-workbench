@@ -1,0 +1,599 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-01T18:50:20.154Z",
+  "config": {
+    "frontends": [
+      "react",
+      "solid",
+      "angular"
+    ],
+    "runs": 5,
+    "datasetRows": 500,
+    "backendRuntime": "node-hono",
+    "chromiumVersion": "158.0.8127.88"
+  },
+  "frontends": {
+    "react": {
+      "frontend": "react",
+      "bundle": {
+        "distDir": "frontends/react-app/dist",
+        "totalRawBytes": 274149,
+        "totalGzipBytes": 80943,
+        "totalRawKiB": 267.72,
+        "totalGzipKiB": 79.05,
+        "byKind": {
+          "js": {
+            "rawBytes": 264596,
+            "gzipBytes": 78400,
+            "files": 1,
+            "rawKiB": 258.39,
+            "gzipKiB": 76.56
+          },
+          "css": {
+            "rawBytes": 9139,
+            "gzipBytes": 2257,
+            "files": 1,
+            "rawKiB": 8.92,
+            "gzipKiB": 2.2
+          },
+          "html": {
+            "rawBytes": 414,
+            "gzipBytes": 286,
+            "files": 1,
+            "rawKiB": 0.4,
+            "gzipKiB": 0.28
+          },
+          "other": {
+            "rawBytes": 0,
+            "gzipBytes": 0,
+            "files": 0,
+            "rawKiB": 0,
+            "gzipKiB": 0
+          }
+        },
+        "files": [
+          {
+            "path": "assets/index-Bfkb9H5R.css",
+            "kind": "css",
+            "rawBytes": 9139,
+            "gzipBytes": 2257,
+            "rawKiB": 8.92,
+            "gzipKiB": 2.2
+          },
+          {
+            "path": "assets/index-DbenowIo.js",
+            "kind": "js",
+            "rawBytes": 264596,
+            "gzipBytes": 78400,
+            "rawKiB": 258.39,
+            "gzipKiB": 76.56
+          },
+          {
+            "path": "index.html",
+            "kind": "html",
+            "rawBytes": 414,
+            "gzipBytes": 286,
+            "rawKiB": 0.4,
+            "gzipKiB": 0.28
+          }
+        ]
+      },
+      "runtime": {
+        "fcpMs": {
+          "count": 5,
+          "min": 64,
+          "median": 68,
+          "mean": 68.8,
+          "max": 72,
+          "samples": [
+            64,
+            68,
+            68,
+            72,
+            72
+          ]
+        },
+        "domContentLoadedMs": {
+          "count": 5,
+          "min": 38.3,
+          "median": 39,
+          "mean": 39.56,
+          "max": 41.7,
+          "samples": [
+            38.3,
+            39,
+            38.8,
+            40,
+            41.7
+          ]
+        },
+        "catalogMountMs": {
+          "count": 5,
+          "min": 103.16,
+          "median": 106.49,
+          "mean": 106.57,
+          "max": 112.7,
+          "samples": [
+            112.7,
+            106.49,
+            106.55,
+            103.16,
+            103.96
+          ]
+        },
+        "filterUpdateMs": {
+          "count": 5,
+          "min": 81.05,
+          "median": 81.82,
+          "mean": 81.62,
+          "max": 82.14,
+          "samples": [
+            81.05,
+            81.82,
+            82.14,
+            81.96,
+            81.14
+          ]
+        },
+        "resetFiltersMs": {
+          "count": 5,
+          "min": 83.12,
+          "median": 83.28,
+          "mean": 83.29,
+          "max": 83.42,
+          "samples": [
+            83.28,
+            83.25,
+            83.39,
+            83.42,
+            83.12
+          ]
+        },
+        "jsHeapUsedMiB": {
+          "count": 5,
+          "min": 5.15,
+          "median": 5.18,
+          "mean": 5.17,
+          "max": 5.18,
+          "samples": [
+            5.18,
+            5.18,
+            5.18,
+            5.16,
+            5.15
+          ]
+        },
+        "jsHeapTotalMiB": {
+          "count": 5,
+          "min": 9.88,
+          "median": 10.13,
+          "mean": 10.03,
+          "max": 10.13,
+          "samples": [
+            9.88,
+            10.13,
+            9.88,
+            10.13,
+            10.13
+          ]
+        },
+        "domNodes": {
+          "count": 5,
+          "min": 4762,
+          "median": 4762,
+          "mean": 4762,
+          "max": 4762,
+          "samples": [
+            4762,
+            4762,
+            4762,
+            4762,
+            4762
+          ]
+        },
+        "scriptDurationMs": {
+          "count": 5,
+          "min": 43.83,
+          "median": 45.79,
+          "mean": 45.93,
+          "max": 47.87,
+          "samples": [
+            43.83,
+            45.79,
+            46.81,
+            47.87,
+            45.35
+          ]
+        }
+      }
+    },
+    "solid": {
+      "frontend": "solid",
+      "bundle": {
+        "distDir": "frontends/solid-app/dist",
+        "totalRawBytes": 94999,
+        "totalGzipBytes": 30772,
+        "totalRawKiB": 92.77,
+        "totalGzipKiB": 30.05,
+        "byKind": {
+          "js": {
+            "rawBytes": 85445,
+            "gzipBytes": 28224,
+            "files": 1,
+            "rawKiB": 83.44,
+            "gzipKiB": 27.56
+          },
+          "css": {
+            "rawBytes": 9139,
+            "gzipBytes": 2257,
+            "files": 1,
+            "rawKiB": 8.92,
+            "gzipKiB": 2.2
+          },
+          "html": {
+            "rawBytes": 415,
+            "gzipBytes": 291,
+            "files": 1,
+            "rawKiB": 0.41,
+            "gzipKiB": 0.28
+          },
+          "other": {
+            "rawBytes": 0,
+            "gzipBytes": 0,
+            "files": 0,
+            "rawKiB": 0,
+            "gzipKiB": 0
+          }
+        },
+        "files": [
+          {
+            "path": "assets/index-Bfkb9H5R.css",
+            "kind": "css",
+            "rawBytes": 9139,
+            "gzipBytes": 2257,
+            "rawKiB": 8.92,
+            "gzipKiB": 2.2
+          },
+          {
+            "path": "assets/index-CPLd4ypf.js",
+            "kind": "js",
+            "rawBytes": 85445,
+            "gzipBytes": 28224,
+            "rawKiB": 83.44,
+            "gzipKiB": 27.56
+          },
+          {
+            "path": "index.html",
+            "kind": "html",
+            "rawBytes": 415,
+            "gzipBytes": 291,
+            "rawKiB": 0.41,
+            "gzipKiB": 0.28
+          }
+        ]
+      },
+      "runtime": {
+        "fcpMs": {
+          "count": 5,
+          "min": 44,
+          "median": 48,
+          "mean": 48.8,
+          "max": 56,
+          "samples": [
+            48,
+            44,
+            52,
+            44,
+            56
+          ]
+        },
+        "domContentLoadedMs": {
+          "count": 5,
+          "min": 29.3,
+          "median": 30.9,
+          "mean": 30.58,
+          "max": 31.7,
+          "samples": [
+            31.1,
+            29.3,
+            29.9,
+            31.7,
+            30.9
+          ]
+        },
+        "catalogMountMs": {
+          "count": 5,
+          "min": 81.47,
+          "median": 88.43,
+          "mean": 90.78,
+          "max": 109.59,
+          "samples": [
+            81.47,
+            83.03,
+            91.36,
+            109.59,
+            88.43
+          ]
+        },
+        "filterUpdateMs": {
+          "count": 5,
+          "min": 80,
+          "median": 82.25,
+          "mean": 81.67,
+          "max": 82.42,
+          "samples": [
+            80,
+            82.25,
+            82.42,
+            81.37,
+            82.31
+          ]
+        },
+        "resetFiltersMs": {
+          "count": 5,
+          "min": 83.39,
+          "median": 83.68,
+          "mean": 83.72,
+          "max": 84.15,
+          "samples": [
+            83.71,
+            83.67,
+            83.39,
+            83.68,
+            84.15
+          ]
+        },
+        "jsHeapUsedMiB": {
+          "count": 5,
+          "min": 7.01,
+          "median": 7.02,
+          "mean": 7.02,
+          "max": 7.03,
+          "samples": [
+            7.03,
+            7.02,
+            7.03,
+            7.01,
+            7.02
+          ]
+        },
+        "jsHeapTotalMiB": {
+          "count": 5,
+          "min": 10.88,
+          "median": 10.88,
+          "mean": 10.93,
+          "max": 11.13,
+          "samples": [
+            10.88,
+            11.13,
+            10.88,
+            10.88,
+            10.88
+          ]
+        },
+        "domNodes": {
+          "count": 5,
+          "min": 13219,
+          "median": 13219,
+          "mean": 13219,
+          "max": 13219,
+          "samples": [
+            13219,
+            13219,
+            13219,
+            13219,
+            13219
+          ]
+        },
+        "scriptDurationMs": {
+          "count": 5,
+          "min": 34.34,
+          "median": 34.53,
+          "mean": 35.24,
+          "max": 37.13,
+          "samples": [
+            35.72,
+            34.47,
+            34.34,
+            34.53,
+            37.13
+          ]
+        }
+      }
+    },
+    "angular": {
+      "frontend": "angular",
+      "bundle": {
+        "distDir": "frontends/angular-app/dist/browser",
+        "totalRawBytes": 189585,
+        "totalGzipBytes": 58379,
+        "totalRawKiB": 185.14,
+        "totalGzipKiB": 57.01,
+        "byKind": {
+          "js": {
+            "rawBytes": 178674,
+            "gzipBytes": 55229,
+            "files": 1,
+            "rawKiB": 174.49,
+            "gzipKiB": 53.93
+          },
+          "css": {
+            "rawBytes": 9456,
+            "gzipBytes": 2326,
+            "files": 1,
+            "rawKiB": 9.23,
+            "gzipKiB": 2.27
+          },
+          "html": {
+            "rawBytes": 1455,
+            "gzipBytes": 824,
+            "files": 1,
+            "rawKiB": 1.42,
+            "gzipKiB": 0.8
+          },
+          "other": {
+            "rawBytes": 0,
+            "gzipBytes": 0,
+            "files": 0,
+            "rawKiB": 0,
+            "gzipKiB": 0
+          }
+        },
+        "files": [
+          {
+            "path": "index.html",
+            "kind": "html",
+            "rawBytes": 1455,
+            "gzipBytes": 824,
+            "rawKiB": 1.42,
+            "gzipKiB": 0.8
+          },
+          {
+            "path": "main-NST3M2UD.js",
+            "kind": "js",
+            "rawBytes": 178674,
+            "gzipBytes": 55229,
+            "rawKiB": 174.49,
+            "gzipKiB": 53.93
+          },
+          {
+            "path": "styles-MPMPYSIE.css",
+            "kind": "css",
+            "rawBytes": 9456,
+            "gzipBytes": 2326,
+            "rawKiB": 9.23,
+            "gzipKiB": 2.27
+          }
+        ]
+      },
+      "runtime": {
+        "fcpMs": {
+          "count": 5,
+          "min": 52,
+          "median": 56,
+          "mean": 56,
+          "max": 60,
+          "samples": [
+            52,
+            60,
+            56,
+            52,
+            60
+          ]
+        },
+        "domContentLoadedMs": {
+          "count": 5,
+          "min": 37.1,
+          "median": 38.6,
+          "mean": 39.02,
+          "max": 41.1,
+          "samples": [
+            38.6,
+            40.7,
+            41.1,
+            37.1,
+            37.6
+          ]
+        },
+        "catalogMountMs": {
+          "count": 5,
+          "min": 92.67,
+          "median": 108.41,
+          "mean": 108.98,
+          "max": 122.74,
+          "samples": [
+            108.41,
+            122.74,
+            115.7,
+            92.67,
+            105.38
+          ]
+        },
+        "filterUpdateMs": {
+          "count": 5,
+          "min": 81.85,
+          "median": 82.02,
+          "mean": 85.4,
+          "max": 98.89,
+          "samples": [
+            82.26,
+            81.85,
+            98.89,
+            81.99,
+            82.02
+          ]
+        },
+        "resetFiltersMs": {
+          "count": 5,
+          "min": 83.16,
+          "median": 83.26,
+          "mean": 86.66,
+          "max": 100.12,
+          "samples": [
+            83.26,
+            100.12,
+            83.25,
+            83.16,
+            83.51
+          ]
+        },
+        "jsHeapUsedMiB": {
+          "count": 5,
+          "min": 4.96,
+          "median": 4.97,
+          "mean": 4.97,
+          "max": 4.99,
+          "samples": [
+            4.96,
+            4.96,
+            4.97,
+            4.99,
+            4.98
+          ]
+        },
+        "jsHeapTotalMiB": {
+          "count": 5,
+          "min": 8.13,
+          "median": 8.38,
+          "mean": 8.43,
+          "max": 8.63,
+          "samples": [
+            8.13,
+            8.38,
+            8.38,
+            8.63,
+            8.63
+          ]
+        },
+        "domNodes": {
+          "count": 5,
+          "min": 5580,
+          "median": 5580,
+          "mean": 5580,
+          "max": 5580,
+          "samples": [
+            5580,
+            5580,
+            5580,
+            5580,
+            5580
+          ]
+        },
+        "scriptDurationMs": {
+          "count": 5,
+          "min": 23.99,
+          "median": 26.36,
+          "mean": 26.29,
+          "max": 28.71,
+          "samples": [
+            26.36,
+            28.71,
+            27.18,
+            23.99,
+            25.22
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1544 @@
+openapi: 3.1.0
+info:
+  title: job-workbench API
+  version: 0.1.0
+  description: >
+    Shared HTTP API contract for the job-workbench multi-stack implementation
+    (Spring Boot 4.2 JVM/Native, Quarkus 4.0 JVM/Native, Node Hono, Bun Hono,
+    and Rust Axum) and frontends (React 19, SolidJS 2, Angular 22).
+servers:
+  - url: http://127.0.0.1:4325
+    description: Default local workbench backend
+
+tags:
+  - name: Health
+  - name: Profile
+  - name: Jobs
+  - name: Triage & Intel
+  - name: Applications & Evidence
+  - name: Effort & Exports
+
+paths:
+  /health/live:
+    get:
+      tags: [Health]
+      operationId: healthLive
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthLiveResponse'
+
+  /health/ready:
+    get:
+      tags: [Health]
+      operationId: healthReady
+      summary: Readiness probe (executes SQLite SELECT 1)
+      responses:
+        '200':
+          description: Database connection ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthReadyResponse'
+        '503':
+          description: Database not ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/profile:
+    get:
+      tags: [Profile]
+      operationId: getProfile
+      summary: Return effective candidate profile, rubric labels, report preset, and Quick-Swap templates
+      responses:
+        '200':
+          description: Effective profile merged from WORKBENCH_PROFILE_DIR and runtime SQLite settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+
+  /api/profile/settings:
+    put:
+      tags: [Profile]
+      operationId: updateProfileSettings
+      summary: Persist runtime profile label and candidate contact overrides in SQLite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileSettingsUpdateRequest'
+      responses:
+        '200':
+          description: Updated effective profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '400':
+          description: Invalid settings payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/jobs:
+    get:
+      tags: [Jobs]
+      operationId: listJobs
+      summary: List jobs with live triage scoring, filtering, sorting, and catalog counts
+      parameters:
+        - name: sector
+          in: query
+          schema:
+            $ref: '#/components/schemas/Sector'
+        - name: hills
+          in: query
+          schema:
+            type: boolean
+        - name: metroCbd
+          in: query
+          schema:
+            type: boolean
+        - name: fresh
+          in: query
+          schema:
+            type: boolean
+        - name: urgent
+          in: query
+          schema:
+            type: boolean
+        - name: triage
+          in: query
+          schema:
+            $ref: '#/components/schemas/TriageStatus'
+        - name: portal
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [rating, fit, loc, closes, posted]
+            default: rating
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5000
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Scored job catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobsCatalogResponse'
+
+  /api/jobs/score:
+    post:
+      tags: [Jobs]
+      operationId: scoreJobsBatch
+      summary: Pure CPU/allocation triage scoring sweep over provided job payloads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScoreJobsRequest'
+      responses:
+        '200':
+          description: Scored results in input order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreJobsResponse'
+        '400':
+          description: Invalid scoring request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/jobs/lookup:
+    post:
+      tags: [Jobs]
+      operationId: lookupJobUrl
+      summary: Lookup job metadata from SEEK v5 API or JSON-LD JobPosting page
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LookupJobRequest'
+      responses:
+        '200':
+          description: Best-effort lookup response (fetched may be false on upstream miss/block)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LookupJobResponse'
+        '400':
+          description: Invalid or non-HTTP(S) URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/jobs/add:
+    post:
+      tags: [Jobs]
+      operationId: addJob
+      summary: Validate, deduplicate, and persist a job (plus optional intel and link)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddJobRequest'
+      responses:
+        '201':
+          description: Created job record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRecord'
+        '400':
+          description: Missing required fields or invalid URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Duplicate canonical URL or (portal, external_id)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DuplicateJobErrorResponse'
+
+  /api/jobs/scrape:
+    post:
+      tags: [Jobs]
+      operationId: scrapeSeekJobs
+      summary: Run single-flight SEEK AU v5 API scrape and upsert newly discovered jobs
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScrapeJobsRequest'
+      responses:
+        '200':
+          description: Scrape completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScrapeRunReceipt'
+        '409':
+          description: Another scrape is already running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: Upstream scrape timed out
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/jobs/{id}/triage:
+    patch:
+      tags: [Triage & Intel]
+      operationId: updateJobTriage
+      summary: Update triage status for a single job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTriageRequest'
+      responses:
+        '200':
+          description: Triage status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateTriageResponse'
+        '400':
+          description: Invalid triage status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/state:
+    get:
+      tags: [Triage & Intel]
+      operationId: getTriageStateMap
+      summary: Compatibility endpoint returning non-Todo triage statuses keyed by job ID
+      responses:
+        '200':
+          description: Map of jobId to TriageStatus
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  $ref: '#/components/schemas/TriageStatus'
+    post:
+      tags: [Triage & Intel]
+      operationId: updateTriageStateCompat
+      summary: Compatibility endpoint accepting { id, status } or { statuses } or flat state map
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/SingleStateCompatRequest'
+                - $ref: '#/components/schemas/BatchStateCompatRequest'
+      responses:
+        '200':
+          description: Updated triage state count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateUpdateResponse'
+        '400':
+          description: Invalid status payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/jobs/{id}/intel:
+    put:
+      tags: [Triage & Intel]
+      operationId: upsertJobIntel
+      summary: Upsert decoupled JD intelligence / AI evaluation metadata for a job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertJobIntelRequest'
+      responses:
+        '200':
+          description: Updated job record with rescored values
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobRecord'
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/apply:
+    post:
+      tags: [Applications & Evidence]
+      operationId: logApplication
+      summary: Log a submitted application and optional evidence attachments (< 3 MiB each)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [company, role, via, appliedDate]
+              properties:
+                jobId:
+                  type: string
+                company:
+                  type: string
+                role:
+                  type: string
+                url:
+                  type: string
+                via:
+                  type: string
+                appliedDate:
+                  type: string
+                  format: date
+                scoreLabel:
+                  type: string
+                status:
+                  type: string
+                  default: Applied
+                notes:
+                  type: string
+                evidence:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '201':
+          description: Application recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationRecord'
+        '400':
+          description: Invalid application fields or evidence filename/extension
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Evidence file exceeds 3 MiB limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/applications/{id}/evidence:
+    post:
+      tags: [Applications & Evidence]
+      operationId: uploadApplicationEvidence
+      summary: Attach one or more evidence files (<= 3 MiB each) to an existing application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '201':
+          description: Evidence files saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadEvidenceResponse'
+        '400':
+          description: Invalid filename, unsupported extension, or empty upload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Application not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Evidence file exceeds 3 MiB limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/applications/{id}/evidence/{filename}:
+    get:
+      tags: [Applications & Evidence]
+      operationId: getApplicationEvidenceFile
+      summary: Stream a stored evidence file for an application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Stored evidence binary
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Invalid filename or disallowed extension
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Evidence file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/effort:
+    get:
+      tags: [Effort & Exports]
+      operationId: getEffortReport
+      summary: Compute Workforce Australia job-search effort summary for a date window
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Effort report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffortReportResponse'
+        '400':
+          description: Invalid date range
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/effort-pdf:
+    post:
+      tags: [Effort & Exports]
+      operationId: compileEffortPdf
+      summary: Compile Workforce Australia Job Search Effort PDF via Typst (< 3 MiB with list-only fallback)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompileEffortPdfRequest'
+      responses:
+        '200':
+          description: Compiled effort PDF metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EffortPdfResponse'
+        '400':
+          description: Invalid date range
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/effort-pdf/{filename}:
+    get:
+      tags: [Effort & Exports]
+      operationId: downloadEffortPdf
+      summary: Download a compiled effort evidence PDF
+      parameters:
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^job-search-effort-[a-zA-Z0-9._-]+\.pdf$'
+      responses:
+        '200':
+          description: Effort PDF document
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Effort PDF not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/resumes/{filename}:
+    get:
+      tags: [Effort & Exports]
+      operationId: downloadResumePdf
+      summary: Serve a candidate track resume PDF
+      parameters:
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-zA-Z0-9._-]+\.pdf$'
+      responses:
+        '200':
+          description: Resume PDF document
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Resume PDF not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/export/tracker.md:
+    get:
+      tags: [Effort & Exports]
+      operationId: exportTrackerMarkdown
+      summary: Export applications table rendered as Markdown compatible with career-ops
+      responses:
+        '200':
+          description: Markdown tracker document
+          content:
+            text/markdown:
+              schema:
+                type: string
+
+  /api/export/jobs.csv:
+    get:
+      tags: [Effort & Exports]
+      operationId: exportJobsCsv
+      summary: Export scored jobs catalog as RFC 4180 CSV
+      responses:
+        '200':
+          description: CSV document
+          content:
+            text/csv:
+              schema:
+                type: string
+
+components:
+  schemas:
+    Sector:
+      type: string
+      enum: [Tech, Office Admin, Retail]
+
+    TriageStatus:
+      type: string
+      enum: [Todo, Saved, Skip]
+
+    ResumeTrack:
+      type: string
+      enum: [Tech, IT Support, Retail & Admin]
+
+    ClMode:
+      type: string
+      enum: [agy, quick]
+
+    HealthLiveResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP]
+
+    HealthReadyResponse:
+      type: object
+      required: [status, db, runtime]
+      properties:
+        status:
+          type: string
+          enum: [UP]
+        db:
+          type: string
+          example: ok
+        runtime:
+          type: string
+          example: spring-boot-jvm
+
+    ErrorResponse:
+      type: object
+      required: [error, code]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          example: INVALID_URL
+        details:
+          type: object
+          additionalProperties: true
+
+    DuplicateJobErrorResponse:
+      type: object
+      required: [error, code, existingJobId]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [DUPLICATE_JOB]
+        existingJobId:
+          type: string
+
+    JobLink:
+      type: object
+      required: [label, portal, url]
+      properties:
+        label:
+          type: string
+        portal:
+          type: string
+        url:
+          type: string
+          format: uri
+
+    JobRecord:
+      type: object
+      required:
+        - id
+        - sector
+        - company
+        - role
+        - location
+        - hills
+        - metroCbd
+        - workType
+        - salary
+        - timing
+        - posted
+        - closes
+        - urgent
+        - fresh
+        - locScore
+        - fitScore
+        - licenceRisk
+        - rating
+        - resumeTrack
+        - clMode
+        - note
+        - triageStatus
+        - trackerNum
+        - trackerStatus
+        - links
+      properties:
+        id:
+          type: string
+        sector:
+          $ref: '#/components/schemas/Sector'
+        company:
+          type: string
+        role:
+          type: string
+        location:
+          type: string
+        hills:
+          type: boolean
+        metroCbd:
+          type: boolean
+        workType:
+          type: string
+        salary:
+          type: string
+        timing:
+          type: string
+        posted:
+          type: string
+        closes:
+          type: string
+        urgent:
+          type: boolean
+        fresh:
+          type: boolean
+        locScore:
+          type: number
+          format: double
+        fitScore:
+          type: number
+          format: double
+        licenceRisk:
+          type: boolean
+        rating:
+          type: number
+          format: double
+        resumeTrack:
+          $ref: '#/components/schemas/ResumeTrack'
+        clMode:
+          $ref: '#/components/schemas/ClMode'
+        note:
+          type: string
+        triageStatus:
+          $ref: '#/components/schemas/TriageStatus'
+        trackerNum:
+          type: [integer, 'null']
+        trackerStatus:
+          type: [string, 'null']
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobLink'
+
+    CatalogCounts:
+      type: object
+      required: [total, fresh, tech, officeAdmin, retail, hills, metroCbd, urgent]
+      properties:
+        total:
+          type: integer
+        fresh:
+          type: integer
+        tech:
+          type: integer
+        officeAdmin:
+          type: integer
+        retail:
+          type: integer
+        hills:
+          type: integer
+        metroCbd:
+          type: integer
+        urgent:
+          type: integer
+
+    ResumeFile:
+      type: object
+      required: [key, file, subtitle, href, exists, updatedAt, sizeBytes]
+      properties:
+        key:
+          $ref: '#/components/schemas/ResumeTrack'
+        file:
+          type: string
+        subtitle:
+          type: string
+        href:
+          type: string
+        exists:
+          type: boolean
+        updatedAt:
+          type: [string, 'null']
+        sizeBytes:
+          type: integer
+
+    JobsCatalogResponse:
+      type: object
+      required: [generatedAt, counts, jobs, monthApplied, resumes]
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        counts:
+          $ref: '#/components/schemas/CatalogCounts'
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobRecord'
+        monthApplied:
+          type: integer
+        resumes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResumeFile'
+
+    JdIntelPayload:
+      type: object
+      properties:
+        salaryLabel:
+          type: string
+        teaser:
+          type: string
+        bulletPoints:
+          type: array
+          items:
+            type: string
+        classification:
+          type: string
+        subclassification:
+          type: string
+        workArrangement:
+          type: string
+        locationLabel:
+          type: string
+        resolvedLocation:
+          type: string
+        fitScore:
+          type: [number, 'null']
+          format: double
+        ofertaScore:
+          type: [number, 'null']
+          format: double
+        jdSummary:
+          type: string
+        closed:
+          type: boolean
+        licenceRisk:
+          type: [boolean, 'null']
+        source:
+          type: string
+
+    ScoreJobInput:
+      type: object
+      required: [url, company, role]
+      properties:
+        url:
+          type: string
+        portal:
+          type: string
+        seekId:
+          type: [string, 'null']
+        company:
+          type: string
+        role:
+          type: string
+        location:
+          type: string
+        workType:
+          type: string
+        posted:
+          type: string
+        closes:
+          type: string
+        rawMeta:
+          type: string
+        intel:
+          $ref: '#/components/schemas/JdIntelPayload'
+
+    ScoredJobResult:
+      type: object
+      required:
+        - sector
+        - resolvedLocation
+        - hills
+        - metroCbd
+        - locScore
+        - fitScore
+        - licenceRisk
+        - rating
+        - salary
+        - resumeTrack
+        - clMode
+        - timing
+        - urgent
+        - fresh
+        - note
+      properties:
+        sector:
+          $ref: '#/components/schemas/Sector'
+        resolvedLocation:
+          type: string
+        hills:
+          type: boolean
+        metroCbd:
+          type: boolean
+        locScore:
+          type: number
+          format: double
+        fitScore:
+          type: number
+          format: double
+        licenceRisk:
+          type: boolean
+        rating:
+          type: number
+          format: double
+        salary:
+          type: string
+        resumeTrack:
+          $ref: '#/components/schemas/ResumeTrack'
+        clMode:
+          $ref: '#/components/schemas/ClMode'
+        timing:
+          type: string
+        urgent:
+          type: boolean
+        fresh:
+          type: boolean
+        note:
+          type: string
+
+    ScoreJobsRequest:
+      type: object
+      required: [jobs]
+      properties:
+        todayIso:
+          type: string
+          format: date
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScoreJobInput'
+
+    ScoreJobsResponse:
+      type: object
+      required: [scored]
+      properties:
+        scored:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScoredJobResult'
+
+    LookupJobRequest:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+
+    LookupJobResponse:
+      type: object
+      required: [fetched, canonicalUrl, portal]
+      properties:
+        fetched:
+          type: boolean
+        source:
+          type: [string, 'null']
+        reason:
+          type: [string, 'null']
+        canonicalUrl:
+          type: string
+        portal:
+          type: string
+        externalId:
+          type: [string, 'null']
+        role:
+          type: string
+        company:
+          type: string
+        location:
+          type: string
+        workType:
+          type: string
+        postedDate:
+          type: string
+        salaryLabel:
+          type: string
+        teaser:
+          type: string
+        bulletPoints:
+          type: array
+          items:
+            type: string
+        classification:
+          type: string
+        subclassification:
+          type: string
+        workArrangement:
+          type: string
+        pageTitle:
+          type: string
+
+    AddJobRequest:
+      type: object
+      required: [url, company, role]
+      properties:
+        url:
+          type: string
+        company:
+          type: string
+        role:
+          type: string
+        location:
+          type: string
+        workType:
+          type: string
+        postedDate:
+          type: string
+        closesDate:
+          type: string
+        rawMeta:
+          type: string
+        intel:
+          $ref: '#/components/schemas/JdIntelPayload'
+
+    ScrapeJobsRequest:
+      type: object
+      properties:
+        sinceDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+          default: 14
+        dryRun:
+          type: boolean
+          default: false
+        company:
+          type: string
+          default: SEEK
+
+    ScrapeRunReceipt:
+      type: object
+      required: [runId, portal, sinceDays, dryRun, status, fetchedCount, addedCount, duplicateCount, startedAt]
+      properties:
+        runId:
+          type: integer
+        portal:
+          type: string
+        sinceDays:
+          type: integer
+        dryRun:
+          type: boolean
+        status:
+          type: string
+          enum: [running, succeeded, failed, timeout]
+        fetchedCount:
+          type: integer
+        addedCount:
+          type: integer
+        duplicateCount:
+          type: integer
+        errorMessage:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: [string, 'null']
+          format: date-time
+
+    UpdateTriageRequest:
+      type: object
+      required: [triageStatus]
+      properties:
+        triageStatus:
+          $ref: '#/components/schemas/TriageStatus'
+
+    UpdateTriageResponse:
+      type: object
+      required: [id, triageStatus, updatedAt]
+      properties:
+        id:
+          type: string
+        triageStatus:
+          $ref: '#/components/schemas/TriageStatus'
+        updatedAt:
+          type: string
+          format: date-time
+
+    SingleStateCompatRequest:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/TriageStatus'
+
+    BatchStateCompatRequest:
+      type: object
+      required: [statuses]
+      properties:
+        statuses:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/TriageStatus'
+
+    StateUpdateResponse:
+      type: object
+      required: [updated]
+      properties:
+        updated:
+          type: integer
+
+    UpsertJobIntelRequest:
+      type: object
+      properties:
+        salaryLabel:
+          type: string
+        teaser:
+          type: string
+        bulletPoints:
+          type: array
+          items:
+            type: string
+        classification:
+          type: string
+        subclassification:
+          type: string
+        workArrangement:
+          type: string
+        locationLabel:
+          type: string
+        resolvedLocOvr:
+          type: [string, 'null']
+        fitScoreOvr:
+          type: [number, 'null']
+          format: double
+        ofertaScore:
+          type: [number, 'null']
+          format: double
+        jdSummary:
+          type: string
+        closed:
+          type: boolean
+        licenceRiskOvr:
+          type: [boolean, 'null']
+        source:
+          type: string
+
+    EvidenceFile:
+      type: object
+      required: [id, applicationId, filename, storageRelPath, mimeType, sizeBytes, sha256, href, createdAt]
+      properties:
+        id:
+          type: integer
+        applicationId:
+          type: integer
+        filename:
+          type: string
+        storageRelPath:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        sha256:
+          type: string
+        href:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ApplicationRecord:
+      type: object
+      required: [id, jobId, appliedDate, company, role, scoreLabel, status, via, url, notes, pdfStatus, reportRef, evidence, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        jobId:
+          type: [string, 'null']
+        appliedDate:
+          type: string
+          format: date
+        company:
+          type: string
+        role:
+          type: string
+        scoreLabel:
+          type: string
+        status:
+          type: string
+        via:
+          type: string
+        url:
+          type: string
+        notes:
+          type: string
+        pdfStatus:
+          type: string
+        reportRef:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceFile'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    UploadEvidenceResponse:
+      type: object
+      required: [applicationId, files]
+      properties:
+        applicationId:
+          type: integer
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceFile'
+
+    EffortEvidenceSummary:
+      type: object
+      required: [state, files]
+      properties:
+        state:
+          type: string
+          enum: [present, missing]
+        files:
+          type: array
+          items:
+            type: string
+
+    EffortEvidenceLink:
+      type: object
+      required: [file, href]
+      properties:
+        file:
+          type: string
+        href:
+          type: string
+
+    EffortRow:
+      type: object
+      required: [num, date, dateBasis, company, role, status, via, reference, url, evidence, evidenceLinks]
+      properties:
+        num:
+          type: integer
+        date:
+          type: string
+          format: date
+        dateBasis:
+          type: string
+          enum: [status-log, tracker]
+        company:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+        via:
+          type: string
+        reference:
+          type: string
+        url:
+          type: string
+        evidence:
+          $ref: '#/components/schemas/EffortEvidenceSummary'
+        evidenceLinks:
+          type: array
+          items:
+            $ref: '#/components/schemas/EffortEvidenceLink'
+
+    EffortReportResponse:
+      type: object
+      required: [from, to, generatedOn, total, withEvidence, missingEvidence, rows]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        generatedOn:
+          type: string
+          format: date
+        total:
+          type: integer
+        withEvidence:
+          type: integer
+        missingEvidence:
+          type: integer
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/EffortRow'
+
+    CompileEffortPdfRequest:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        listOnly:
+          type: boolean
+          default: false
+
+    EffortPdfResponse:
+      type: object
+      required: [filename, downloadUrl, sizeBytes, underLimit, listOnly, fallbackApplied, total, withEvidence, missingEvidence]
+      properties:
+        filename:
+          type: string
+        downloadUrl:
+          type: string
+        sizeBytes:
+          type: integer
+        underLimit:
+          type: boolean
+        listOnly:
+          type: boolean
+        fallbackApplied:
+          type: boolean
+        total:
+          type: integer
+        withEvidence:
+          type: integer
+        missingEvidence:
+          type: integer
+
+    ProfileCandidate:
+      type: object
+      required: [fullName, firstName, lastName, email, phone, location, shortLocation, portfolioUrl, github, visaStatus]
+      properties:
+        fullName:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        location:
+          type: string
+        shortLocation:
+          type: string
+        portfolioUrl:
+          type: string
+        github:
+          type: string
+        visaStatus:
+          type: string
+
+    ProfileLocationLabels:
+      type: object
+      required: [defaultLocation, homeLabel, metroLabel]
+      properties:
+        defaultLocation:
+          type: string
+        homeLabel:
+          type: string
+        metroLabel:
+          type: string
+
+    ProfileReportPreset:
+      type: object
+      required: [name, documentTitlePrefix, heading, footerLabel, maxBytes, localeRegion]
+      properties:
+        name:
+          type: string
+        documentTitlePrefix:
+          type: string
+        heading:
+          type: string
+        footerLabel:
+          type: string
+        maxBytes:
+          type: integer
+        localeRegion:
+          type: string
+
+    ProfilePortalConfig:
+      type: object
+      required: [defaultPortal, seekSiteKey, seekWhere]
+      properties:
+        defaultPortal:
+          type: string
+        seekSiteKey:
+          type: string
+        seekWhere:
+          type: string
+
+    QuickApplyTemplate:
+      type: object
+      required: [paragraphs, pitch, signOff]
+      properties:
+        paragraphs:
+          type: array
+          items:
+            type: string
+        pitch:
+          type: string
+        signOff:
+          type: string
+
+    ProfileQuickApply:
+      type: object
+      required: [templates]
+      properties:
+        templates:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/QuickApplyTemplate'
+
+    ProfileOverrides:
+      type: object
+      required: [updatedAt]
+      properties:
+        candidateName:
+          type: [string, 'null']
+        candidateContact:
+          type: [string, 'null']
+        homeLabel:
+          type: [string, 'null']
+        metroLabel:
+          type: [string, 'null']
+        reportHeading:
+          type: [string, 'null']
+        reportFooter:
+          type: [string, 'null']
+        updatedAt:
+          type: [string, 'null']
+
+    ProfileResponse:
+      type: object
+      required: [profileId, candidate, locationLabels, resumes, reportPreset, portal, quickApply, overrides]
+      properties:
+        profileId:
+          type: string
+        candidate:
+          $ref: '#/components/schemas/ProfileCandidate'
+        locationLabels:
+          $ref: '#/components/schemas/ProfileLocationLabels'
+        resumes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResumeFile'
+        reportPreset:
+          $ref: '#/components/schemas/ProfileReportPreset'
+        portal:
+          $ref: '#/components/schemas/ProfilePortalConfig'
+        quickApply:
+          $ref: '#/components/schemas/ProfileQuickApply'
+        overrides:
+          $ref: '#/components/schemas/ProfileOverrides'
+
+    ProfileSettingsUpdateRequest:
+      type: object
+      properties:
+        candidateName:
+          type: [string, 'null']
+        candidateContact:
+          type: [string, 'null']
+        homeLabel:
+          type: [string, 'null']
+        metroLabel:
+          type: [string, 'null']
+        reportHeading:
+          type: [string, 'null']
+        reportFooter:
+          type: [string, 'null']

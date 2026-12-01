@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="196" viewBox="0 0 820 196" role="img" aria-label="Frontend Production Bundle Size (Gzip Transfer Total) (↓ Lower is better)">
+  <rect x="0.5" y="0.5" width="819" height="195" rx="10" fill="#ffffff" stroke="#cbd5e1" />
+  <text x="20" y="28" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" fill="#0f172a">Frontend Production Bundle Size (Gzip Transfer Total) <tspan fill="#2563eb" font-size="13">(↓ Lower is better)</tspan></text>
+  <text x="20" y="48" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11.5" fill="#475569">Total gzipped JS + CSS + HTML shipped from production dist/ output</text>
+  <line x1="225.0" y1="60" x2="225.0" y2="170" stroke="#e2e8f0" stroke-dasharray="" />
+  <text x="225.0" y="188" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">0.00</text>
+  <line x1="346.3" y1="60" x2="346.3" y2="170" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="346.3" y="188" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">19.76</text>
+  <line x1="467.5" y1="60" x2="467.5" y2="170" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="467.5" y="188" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">39.52</text>
+  <line x1="588.8" y1="60" x2="588.8" y2="170" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="588.8" y="188" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">59.29</text>
+  <line x1="710.0" y1="60" x2="710.0" y2="170" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="710.0" y="188" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">79.05</text>
+  <text x="215" y="89.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">SolidJS 2.0</text>
+  <rect x="225" y="75.0" width="184.4" height="20" rx="4" fill="#059669" />
+  <text x="417.4" y="89.0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#0f172a">30.05 KiB</text>
+  <text x="215" y="123.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Angular 22.3</text>
+  <rect x="225" y="109.0" width="349.8" height="20" rx="4" fill="#0284c7" />
+  <text x="582.8" y="123.0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#0f172a">57.01 KiB</text>
+  <text x="215" y="157.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">React 19.3</text>
+  <rect x="225" y="143.0" width="485.0" height="20" rx="4" fill="#7c3aed" />
+  <text x="718.0" y="157.0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#0f172a">79.05 KiB</text>
+</svg>

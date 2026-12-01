@@ -1,0 +1,1023 @@
+{
+  "schemaVersion": 1,
+  "config": {
+    "targets": [
+      "node-hono",
+      "bun-hono",
+      "spring-boot-jvm",
+      "spring-boot-native",
+      "quarkus-jvm",
+      "quarkus-native",
+      "rust-axum"
+    ],
+    "sizes": [
+      500,
+      2000
+    ],
+    "coldRuns": 5,
+    "k6Duration": "10s",
+    "scenarios": {
+      "jobsRead": {
+        "method": "GET",
+        "path": "/api/jobs?sector=Tech&sort=rating&limit=50",
+        "vus": 10
+      },
+      "scoreCpu": {
+        "method": "POST",
+        "path": "/api/jobs/score",
+        "batchSize": 100,
+        "vus": 10
+      },
+      "triageWrite": {
+        "method": "PATCH",
+        "path": "/api/jobs/{id}/triage",
+        "vus": 4
+      }
+    }
+  },
+  "environment": {
+    "capturedAt": "2026-12-01T18:42:08.376Z",
+    "os": "Linux 7.3.6-cachyos (x64)",
+    "kernel": "Linux 7.3.6-cachyos",
+    "cpuModel": "AMD Ryzen 7 8845HS w/ Radeon 780M Graphics",
+    "logicalCores": 16,
+    "totalRamGiB": 14.92,
+    "tools": {
+      "node": "v26.13.1",
+      "bun": "1.4.4",
+      "java": "openjdk 27.0.1.1 2026-11-17",
+      "nativeImage": "native-image 25.0.5.0.3 2026-10-24",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13) (built from a source tarball)",
+      "cargo": "cargo 1.99.0 (5f94df478 2026-08-27)",
+      "k6": "k6 v2.4.0 (commit/devel, go1.27.4, linux/amd64)",
+      "hyperfine": "hyperfine 2.0.0",
+      "typst": "typst 0.15.1 (9dfd3a08)",
+      "sqlite3": "3.54.0 2026-10-09 15:46:58 be8d059e9a49089ab2dce5ed26dd87aaf598fdc5fbe0b107c0dd758464bcalt1 (64-bit)"
+    }
+  },
+  "backends": {
+    "node-hono": {
+      "target": "node-hono",
+      "artifact": {
+        "kind": "ts-source+deps",
+        "srcBytes": 152879,
+        "depsBytes": 27702528,
+        "totalBytes": 27855407,
+        "primaryMiB": 0.15,
+        "totalMiB": 26.56
+      },
+      "coldStartMs": {
+        "count": 5,
+        "min": 115.84,
+        "median": 120.18,
+        "mean": 120.2,
+        "max": 124.19,
+        "samples": [
+          122.94,
+          117.86,
+          120.18,
+          124.19,
+          115.84
+        ]
+      },
+      "idleRssMiB": {
+        "count": 5,
+        "min": 121.44,
+        "median": 121.93,
+        "mean": 122.28,
+        "max": 124.02,
+        "samples": [
+          122.51,
+          124.02,
+          121.44,
+          121.51,
+          121.93
+        ]
+      },
+      "datasets": {
+        "500": {
+          "datasetRows": 500,
+          "memoryMiB": {
+            "preLoadRssMiB": 120.57,
+            "postLoadRssMiB": 276.41,
+            "peakRssMiB": 325.42
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 1388,
+              "rps": 137.82,
+              "errorRatePct": 0,
+              "avgMs": 72.203,
+              "p50Ms": 66.812,
+              "p90Ms": 83.259,
+              "p95Ms": 129.274,
+              "p99Ms": 148.716,
+              "maxMs": 354.504
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 13834,
+              "rps": 1382.49,
+              "errorRatePct": 0,
+              "avgMs": 7.168,
+              "p50Ms": 6.249,
+              "p90Ms": 11.756,
+              "p95Ms": 12.564,
+              "p99Ms": 15.177,
+              "maxMs": 44.599
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 49220,
+              "rps": 4915.49,
+              "errorRatePct": 0,
+              "avgMs": 0.78,
+              "p50Ms": 0.426,
+              "p90Ms": 0.875,
+              "p95Ms": 0.952,
+              "p99Ms": 6.724,
+              "maxMs": 35.442
+            }
+          }
+        },
+        "2000": {
+          "datasetRows": 2000,
+          "memoryMiB": {
+            "preLoadRssMiB": 123.7,
+            "postLoadRssMiB": 304.77,
+            "peakRssMiB": 342.1
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 353,
+              "rps": 34.38,
+              "errorRatePct": 0,
+              "avgMs": 287.15,
+              "p50Ms": 266.451,
+              "p90Ms": 304.224,
+              "p95Ms": 524.3,
+              "p99Ms": 603.114,
+              "maxMs": 1332.909
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 13201,
+              "rps": 1319.19,
+              "errorRatePct": 0,
+              "avgMs": 7.508,
+              "p50Ms": 6.624,
+              "p90Ms": 11.962,
+              "p95Ms": 13.251,
+              "p99Ms": 16.344,
+              "maxMs": 49.87
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 50644,
+              "rps": 5064.04,
+              "errorRatePct": 0,
+              "avgMs": 0.758,
+              "p50Ms": 0.413,
+              "p90Ms": 0.848,
+              "p95Ms": 0.917,
+              "p99Ms": 6.692,
+              "maxMs": 32.895
+            }
+          }
+        }
+      }
+    },
+    "bun-hono": {
+      "target": "bun-hono",
+      "artifact": {
+        "kind": "ts-source+deps",
+        "srcBytes": 152879,
+        "depsBytes": 27702528,
+        "totalBytes": 27855407,
+        "primaryMiB": 0.15,
+        "totalMiB": 26.56
+      },
+      "coldStartMs": {
+        "count": 5,
+        "min": 20.51,
+        "median": 21.07,
+        "mean": 21.04,
+        "max": 21.9,
+        "samples": [
+          21.9,
+          21.17,
+          20.51,
+          20.54,
+          21.07
+        ]
+      },
+      "idleRssMiB": {
+        "count": 5,
+        "min": 39.55,
+        "median": 39.68,
+        "mean": 39.72,
+        "max": 39.89,
+        "samples": [
+          39.89,
+          39.62,
+          39.88,
+          39.68,
+          39.55
+        ]
+      },
+      "datasets": {
+        "500": {
+          "datasetRows": 500,
+          "memoryMiB": {
+            "preLoadRssMiB": 39.76,
+            "postLoadRssMiB": 58.56,
+            "peakRssMiB": 92.57
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 1965,
+              "rps": 195.5,
+              "errorRatePct": 0,
+              "avgMs": 50.959,
+              "p50Ms": 46.384,
+              "p90Ms": 85.259,
+              "p95Ms": 92.323,
+              "p99Ms": 98.701,
+              "maxMs": 103.77
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 19583,
+              "rps": 1957.38,
+              "errorRatePct": 0,
+              "avgMs": 5.052,
+              "p50Ms": 4.566,
+              "p90Ms": 8.572,
+              "p95Ms": 9.091,
+              "p99Ms": 9.888,
+              "maxMs": 12.858
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 115972,
+              "rps": 11596.87,
+              "errorRatePct": 0,
+              "avgMs": 0.318,
+              "p50Ms": 0.14,
+              "p90Ms": 0.235,
+              "p95Ms": 0.285,
+              "p99Ms": 0.856,
+              "maxMs": 34.239
+            }
+          }
+        },
+        "2000": {
+          "datasetRows": 2000,
+          "memoryMiB": {
+            "preLoadRssMiB": 39.73,
+            "postLoadRssMiB": 60.44,
+            "peakRssMiB": 88.61
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 476,
+              "rps": 46.72,
+              "errorRatePct": 0,
+              "avgMs": 212.033,
+              "p50Ms": 196.517,
+              "p90Ms": 229.068,
+              "p95Ms": 379.977,
+              "p99Ms": 419.899,
+              "maxMs": 439.714
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 19490,
+              "rps": 1948.11,
+              "errorRatePct": 0,
+              "avgMs": 5.078,
+              "p50Ms": 4.602,
+              "p90Ms": 8.68,
+              "p95Ms": 9.14,
+              "p99Ms": 9.875,
+              "maxMs": 11.564
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 115454,
+              "rps": 11545.11,
+              "errorRatePct": 0,
+              "avgMs": 0.32,
+              "p50Ms": 0.14,
+              "p90Ms": 0.235,
+              "p95Ms": 0.284,
+              "p99Ms": 0.816,
+              "maxMs": 31.492
+            }
+          }
+        }
+      }
+    },
+    "spring-boot-jvm": {
+      "target": "spring-boot-jvm",
+      "artifact": {
+        "kind": "fat-jar",
+        "totalBytes": 35194920,
+        "primaryMiB": 33.56,
+        "totalMiB": 33.56
+      },
+      "coldStartMs": {
+        "count": 5,
+        "min": 1696.53,
+        "median": 1726,
+        "mean": 1726.63,
+        "max": 1752.04,
+        "samples": [
+          1696.53,
+          1752.04,
+          1725.36,
+          1726,
+          1733.25
+        ]
+      },
+      "idleRssMiB": {
+        "count": 5,
+        "min": 331.14,
+        "median": 339.59,
+        "mean": 339.58,
+        "max": 346.51,
+        "samples": [
+          331.14,
+          339.59,
+          344.72,
+          335.96,
+          346.51
+        ]
+      },
+      "datasets": {
+        "500": {
+          "datasetRows": 500,
+          "memoryMiB": {
+            "preLoadRssMiB": 328.27,
+            "postLoadRssMiB": 559.68,
+            "peakRssMiB": 578.68
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 2220,
+              "rps": 221.14,
+              "errorRatePct": 0,
+              "avgMs": 45.061,
+              "p50Ms": 42.584,
+              "p90Ms": 58.041,
+              "p95Ms": 62.966,
+              "p99Ms": 77.753,
+              "maxMs": 102.034
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 24959,
+              "rps": 2494.82,
+              "errorRatePct": 0,
+              "avgMs": 3.895,
+              "p50Ms": 3.95,
+              "p90Ms": 4.839,
+              "p95Ms": 5.396,
+              "p99Ms": 7.471,
+              "maxMs": 14.685
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 94962,
+              "rps": 9489.78,
+              "errorRatePct": 0,
+              "avgMs": 0.386,
+              "p50Ms": 0.198,
+              "p90Ms": 0.272,
+              "p95Ms": 0.312,
+              "p99Ms": 6.251,
+              "maxMs": 51.757
+            }
+          }
+        },
+        "2000": {
+          "datasetRows": 2000,
+          "memoryMiB": {
+            "preLoadRssMiB": 328.05,
+            "postLoadRssMiB": 584.21,
+            "peakRssMiB": 651.21
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 525,
+              "rps": 51.71,
+              "errorRatePct": 0,
+              "avgMs": 191.771,
+              "p50Ms": 186.444,
+              "p90Ms": 231.376,
+              "p95Ms": 246.154,
+              "p99Ms": 324.315,
+              "maxMs": 372.275
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 25513,
+              "rps": 2550.38,
+              "errorRatePct": 0,
+              "avgMs": 3.808,
+              "p50Ms": 3.873,
+              "p90Ms": 4.732,
+              "p95Ms": 5.328,
+              "p99Ms": 7.776,
+              "maxMs": 17.822
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 95451,
+              "rps": 9526.79,
+              "errorRatePct": 0,
+              "avgMs": 0.386,
+              "p50Ms": 0.192,
+              "p90Ms": 0.265,
+              "p95Ms": 0.305,
+              "p99Ms": 6.358,
+              "maxMs": 41.08
+            }
+          }
+        }
+      }
+    },
+    "spring-boot-native": {
+      "target": "spring-boot-native",
+      "artifact": {
+        "kind": "native-elf",
+        "totalBytes": 69011672,
+        "primaryMiB": 65.81,
+        "totalMiB": 65.81
+      },
+      "coldStartMs": {
+        "count": 5,
+        "min": 96.52,
+        "median": 99.24,
+        "mean": 101.53,
+        "max": 109.33,
+        "samples": [
+          109.33,
+          99.24,
+          105.94,
+          96.52,
+          96.63
+        ]
+      },
+      "idleRssMiB": {
+        "count": 5,
+        "min": 84.61,
+        "median": 84.61,
+        "mean": 84.62,
+        "max": 84.63,
+        "samples": [
+          84.61,
+          84.61,
+          84.63,
+          84.61,
+          84.62
+        ]
+      },
+      "datasets": {
+        "500": {
+          "datasetRows": 500,
+          "memoryMiB": {
+            "preLoadRssMiB": 84.62,
+            "postLoadRssMiB": 85.86,
+            "peakRssMiB": 128.94
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 1176,
+              "rps": 117.04,
+              "errorRatePct": 0,
+              "avgMs": 85.136,
+              "p50Ms": 83.029,
+              "p90Ms": 105.305,
+              "p95Ms": 110.133,
+              "p99Ms": 120.63,
+              "maxMs": 134.987
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 13885,
+              "rps": 1387.74,
+              "errorRatePct": 0,
+              "avgMs": 7.108,
+              "p50Ms": 7.346,
+              "p90Ms": 9.628,
+              "p95Ms": 9.966,
+              "p99Ms": 10.451,
+              "maxMs": 21.207
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 83407,
+              "rps": 8340.5,
+              "errorRatePct": 0,
+              "avgMs": 0.445,
+              "p50Ms": 0.221,
+              "p90Ms": 0.292,
+              "p95Ms": 0.328,
+              "p99Ms": 1.611,
+              "maxMs": 111.162
+            }
+          }
+        },
+        "2000": {
+          "datasetRows": 2000,
+          "memoryMiB": {
+            "preLoadRssMiB": 84.62,
+            "postLoadRssMiB": 124.2,
+            "peakRssMiB": 233.53
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 244,
+              "rps": 24.01,
+              "errorRatePct": 0,
+              "avgMs": 412.726,
+              "p50Ms": 395.831,
+              "p90Ms": 512.585,
+              "p95Ms": 527.634,
+              "p99Ms": 594.564,
+              "maxMs": 676.085
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 13961,
+              "rps": 1395.06,
+              "errorRatePct": 0,
+              "avgMs": 7.073,
+              "p50Ms": 7.324,
+              "p90Ms": 9.626,
+              "p95Ms": 9.954,
+              "p99Ms": 10.566,
+              "maxMs": 16.192
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 90447,
+              "rps": 9037.3,
+              "errorRatePct": 0,
+              "avgMs": 0.408,
+              "p50Ms": 0.222,
+              "p90Ms": 0.294,
+              "p95Ms": 0.331,
+              "p99Ms": 2.276,
+              "maxMs": 30.321
+            }
+          }
+        }
+      }
+    },
+    "quarkus-jvm": {
+      "target": "quarkus-jvm",
+      "artifact": {
+        "kind": "fast-jar-dir",
+        "totalBytes": 37852409,
+        "primaryMiB": 36.1,
+        "totalMiB": 36.1
+      },
+      "coldStartMs": {
+        "count": 5,
+        "min": 910.95,
+        "median": 969.37,
+        "mean": 986.37,
+        "max": 1111.4,
+        "samples": [
+          1111.4,
+          910.95,
+          969.37,
+          1000.45,
+          939.67
+        ]
+      },
+      "idleRssMiB": {
+        "count": 5,
+        "min": 209.4,
+        "median": 213.08,
+        "mean": 217.44,
+        "max": 227.06,
+        "samples": [
+          212.77,
+          209.4,
+          224.9,
+          213.08,
+          227.06
+        ]
+      },
+      "datasets": {
+        "500": {
+          "datasetRows": 500,
+          "memoryMiB": {
+            "preLoadRssMiB": 225.89,
+            "postLoadRssMiB": 511.67,
+            "peakRssMiB": 517.49
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 2224,
+              "rps": 221.49,
+              "errorRatePct": 0,
+              "avgMs": 44.965,
+              "p50Ms": 44.014,
+              "p90Ms": 53.648,
+              "p95Ms": 56.249,
+              "p99Ms": 72.585,
+              "maxMs": 111.723
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 27812,
+              "rps": 2780.48,
+              "errorRatePct": 0,
+              "avgMs": 3.504,
+              "p50Ms": 3.531,
+              "p90Ms": 4.209,
+              "p95Ms": 4.529,
+              "p99Ms": 6.542,
+              "maxMs": 19.848
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 105432,
+              "rps": 10543.03,
+              "errorRatePct": 0,
+              "avgMs": 0.348,
+              "p50Ms": 0.156,
+              "p90Ms": 0.222,
+              "p95Ms": 0.261,
+              "p99Ms": 2.183,
+              "maxMs": 41.297
+            }
+          }
+        },
+        "2000": {
+          "datasetRows": 2000,
+          "memoryMiB": {
+            "preLoadRssMiB": 228.53,
+            "postLoadRssMiB": 511.86,
+            "peakRssMiB": 590.04
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 558,
+              "rps": 54.97,
+              "errorRatePct": 0,
+              "avgMs": 180.607,
+              "p50Ms": 178.395,
+              "p90Ms": 198.336,
+              "p95Ms": 209.222,
+              "p99Ms": 284.841,
+              "maxMs": 429.928
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 27911,
+              "rps": 2790.33,
+              "errorRatePct": 0,
+              "avgMs": 3.488,
+              "p50Ms": 3.522,
+              "p90Ms": 4.247,
+              "p95Ms": 4.717,
+              "p99Ms": 6.638,
+              "maxMs": 13.728
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 106478,
+              "rps": 10647.58,
+              "errorRatePct": 0,
+              "avgMs": 0.344,
+              "p50Ms": 0.155,
+              "p90Ms": 0.222,
+              "p95Ms": 0.26,
+              "p99Ms": 6.377,
+              "maxMs": 37.448
+            }
+          }
+        }
+      }
+    },
+    "quarkus-native": {
+      "target": "quarkus-native",
+      "artifact": {
+        "kind": "native-elf",
+        "totalBytes": 54724824,
+        "primaryMiB": 52.19,
+        "totalMiB": 52.19
+      },
+      "coldStartMs": {
+        "count": 5,
+        "min": 49.93,
+        "median": 50.2,
+        "mean": 50.62,
+        "max": 51.54,
+        "samples": [
+          49.96,
+          50.2,
+          51.47,
+          51.54,
+          49.93
+        ]
+      },
+      "idleRssMiB": {
+        "count": 5,
+        "min": 49.96,
+        "median": 49.96,
+        "mean": 49.96,
+        "max": 49.97,
+        "samples": [
+          49.97,
+          49.96,
+          49.96,
+          49.97,
+          49.96
+        ]
+      },
+      "datasets": {
+        "500": {
+          "datasetRows": 500,
+          "memoryMiB": {
+            "preLoadRssMiB": 49.96,
+            "postLoadRssMiB": 96.13,
+            "peakRssMiB": 122.39
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 1165,
+              "rps": 115.9,
+              "errorRatePct": 0,
+              "avgMs": 85.978,
+              "p50Ms": 83.373,
+              "p90Ms": 106.995,
+              "p95Ms": 113.997,
+              "p99Ms": 122.636,
+              "maxMs": 142.943
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 13779,
+              "rps": 1377.22,
+              "errorRatePct": 0,
+              "avgMs": 7.175,
+              "p50Ms": 7.357,
+              "p90Ms": 9.444,
+              "p95Ms": 9.757,
+              "p99Ms": 10.202,
+              "maxMs": 11.74
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 98462,
+              "rps": 9840.45,
+              "errorRatePct": 0,
+              "avgMs": 0.374,
+              "p50Ms": 0.19,
+              "p90Ms": 0.247,
+              "p95Ms": 0.281,
+              "p99Ms": 3.259,
+              "maxMs": 40.453
+            }
+          }
+        },
+        "2000": {
+          "datasetRows": 2000,
+          "memoryMiB": {
+            "preLoadRssMiB": 49.97,
+            "postLoadRssMiB": 136.71,
+            "peakRssMiB": 225.08
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 235,
+              "rps": 22.99,
+              "errorRatePct": 0,
+              "avgMs": 431.472,
+              "p50Ms": 423.328,
+              "p90Ms": 519.943,
+              "p95Ms": 552.144,
+              "p99Ms": 606.763,
+              "maxMs": 631.31
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 13694,
+              "rps": 1368.6,
+              "errorRatePct": 0,
+              "avgMs": 7.22,
+              "p50Ms": 7.37,
+              "p90Ms": 9.496,
+              "p95Ms": 9.791,
+              "p99Ms": 10.417,
+              "maxMs": 18.511
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 61112,
+              "rps": 6111.07,
+              "errorRatePct": 0,
+              "avgMs": 0.622,
+              "p50Ms": 0.19,
+              "p90Ms": 0.248,
+              "p95Ms": 0.284,
+              "p99Ms": 1.281,
+              "maxMs": 153.271
+            }
+          }
+        }
+      }
+    },
+    "rust-axum": {
+      "target": "rust-axum",
+      "artifact": {
+        "kind": "native-elf",
+        "totalBytes": 9077408,
+        "primaryMiB": 8.66,
+        "totalMiB": 8.66
+      },
+      "coldStartMs": {
+        "count": 5,
+        "min": 5.25,
+        "median": 6.62,
+        "mean": 6.4,
+        "max": 7.01,
+        "samples": [
+          6.62,
+          6.67,
+          5.25,
+          7.01,
+          6.46
+        ]
+      },
+      "idleRssMiB": {
+        "count": 5,
+        "min": 10.13,
+        "median": 10.13,
+        "mean": 10.13,
+        "max": 10.14,
+        "samples": [
+          10.13,
+          10.13,
+          10.14,
+          10.13,
+          10.13
+        ]
+      },
+      "datasets": {
+        "500": {
+          "datasetRows": 500,
+          "memoryMiB": {
+            "preLoadRssMiB": 10.13,
+            "postLoadRssMiB": 57.97,
+            "peakRssMiB": 57.97
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 7903,
+              "rps": 789.32,
+              "errorRatePct": 0,
+              "avgMs": 12.605,
+              "p50Ms": 12.592,
+              "p90Ms": 13.814,
+              "p95Ms": 14.205,
+              "p99Ms": 15.223,
+              "maxMs": 24.023
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 62013,
+              "rps": 6200.5,
+              "errorRatePct": 0,
+              "avgMs": 1.532,
+              "p50Ms": 1.5,
+              "p90Ms": 1.835,
+              "p95Ms": 2.006,
+              "p99Ms": 2.441,
+              "maxMs": 4.049
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 138958,
+              "rps": 13895.59,
+              "errorRatePct": 0,
+              "avgMs": 0.258,
+              "p50Ms": 0.113,
+              "p90Ms": 0.167,
+              "p95Ms": 0.193,
+              "p99Ms": 0.328,
+              "maxMs": 48.383
+            }
+          }
+        },
+        "2000": {
+          "datasetRows": 2000,
+          "memoryMiB": {
+            "preLoadRssMiB": 10.13,
+            "postLoadRssMiB": 94.41,
+            "peakRssMiB": 94.41
+          },
+          "scenarios": {
+            "jobsRead": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 2080,
+              "rps": 206.91,
+              "errorRatePct": 0,
+              "avgMs": 48.102,
+              "p50Ms": 47.913,
+              "p90Ms": 51.258,
+              "p95Ms": 52.408,
+              "p99Ms": 59.768,
+              "maxMs": 83.004
+            },
+            "scoreCpu": {
+              "vus": 10,
+              "duration": "10s",
+              "requests": 58645,
+              "rps": 5863.72,
+              "errorRatePct": 0,
+              "avgMs": 1.618,
+              "p50Ms": 1.569,
+              "p90Ms": 1.976,
+              "p95Ms": 2.18,
+              "p99Ms": 2.683,
+              "maxMs": 5.58
+            },
+            "triageWrite": {
+              "vus": 4,
+              "duration": "10s",
+              "requests": 128332,
+              "rps": 12823.2,
+              "errorRatePct": 0,
+              "avgMs": 0.281,
+              "p50Ms": 0.117,
+              "p90Ms": 0.174,
+              "p95Ms": 0.203,
+              "p99Ms": 0.378,
+              "maxMs": 45.357
+            }
+          }
+        }
+      }
+    }
+  }
+}

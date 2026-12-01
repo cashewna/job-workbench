@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="332" viewBox="0 0 820 332" role="img" aria-label="Backend Cold Start Time (time to first 200 /health/ready) (↓ Lower is better)">
+  <rect x="0.5" y="0.5" width="819" height="331" rx="10" fill="#ffffff" stroke="#cbd5e1" />
+  <text x="20" y="28" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" fill="#0f172a">Backend Cold Start Time (time to first 200 /health/ready) <tspan fill="#2563eb" font-size="13">(↓ Lower is better)</tspan></text>
+  <text x="20" y="48" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11.5" fill="#475569">Median across 5 cold spawns on 500-row SQLite DB</text>
+  <line x1="225.0" y1="60" x2="225.0" y2="306" stroke="#e2e8f0" stroke-dasharray="" />
+  <text x="225.0" y="324" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">0.0</text>
+  <line x1="346.3" y1="60" x2="346.3" y2="306" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="346.3" y="324" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">431.5</text>
+  <line x1="467.5" y1="60" x2="467.5" y2="306" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="467.5" y="324" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">863.0</text>
+  <line x1="588.8" y1="60" x2="588.8" y2="306" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="588.8" y="324" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">1294.5</text>
+  <line x1="710.0" y1="60" x2="710.0" y2="306" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="710.0" y="324" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">1726.0</text>
+  <text x="215" y="89.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Rust (Axum)</text>
+  <rect x="225" y="75.0" width="4.0" height="20" rx="4" fill="#059669" />
+  <text x="237.0" y="89.0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#0f172a">6.6 ms</text>
+  <text x="215" y="123.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Bun 1.4 + Hono</text>
+  <rect x="225" y="109.0" width="5.9" height="20" rx="4" fill="#0891b2" />
+  <text x="238.9" y="123.0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#0f172a">21.1 ms</text>
+  <text x="215" y="157.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Quarkus (Native)</text>
+  <rect x="225" y="143.0" width="14.1" height="20" rx="4" fill="#2563eb" />
+  <text x="247.1" y="157.0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#0f172a">50.2 ms</text>
+  <text x="215" y="191.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Spring Boot (Native)</text>
+  <rect x="225" y="177.0" width="27.9" height="20" rx="4" fill="#7c3aed" />
+  <text x="260.9" y="191.0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#0f172a">99.2 ms</text>
+  <text x="215" y="225.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Node 26 + Hono</text>
+  <rect x="225" y="211.0" width="33.8" height="20" rx="4" fill="#0284c7" />
+  <text x="266.8" y="225.0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#0f172a">120.2 ms</text>
+  <text x="215" y="259.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Quarkus (JVM)</text>
+  <rect x="225" y="245.0" width="272.4" height="20" rx="4" fill="#6366f1" />
+  <text x="505.4" y="259.0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#0f172a">969.4 ms</text>
+  <text x="215" y="293.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Spring Boot (JVM)</text>
+  <rect x="225" y="279.0" width="485.0" height="20" rx="4" fill="#9333ea" />
+  <text x="718.0" y="293.0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#0f172a">1726.0 ms</text>
+</svg>

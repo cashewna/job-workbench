@@ -1,0 +1,10 @@
+{
+  "name": "@job-workbench/ui-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./workbench.css": "./workbench.css"
+  }
+}

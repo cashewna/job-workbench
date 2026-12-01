@@ -1,0 +1,32 @@
+# Build & dependency artifacts
+target/
+**/target/
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.angular/
+**/.angular/
+.quarkus/
+
+# Local databases & runtime data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+data/evidence/
+output/
+
+# Benchmark raw outputs & temp state
+benchmarks/results/raw/
+playwright-report/
+**/playwright-report/
+test-results/
+**/test-results/
+.direnv/
+.scratch/locks/
+.env
+.env.*
+*.log

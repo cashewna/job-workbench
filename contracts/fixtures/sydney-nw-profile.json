@@ -1,0 +1,325 @@
+{
+  "schemaVersion": 1,
+  "profileId": "sydney-nw-fixture",
+  "candidate": {
+    "fullName": "Jordan Lee",
+    "firstName": "Jordan",
+    "lastName": "Lee",
+    "email": "jordan@example.com",
+    "phone": "0400 000 000",
+    "location": "Castle Hill, Sydney NSW",
+    "shortLocation": "Castle Hill, Sydney NSW",
+    "portfolioUrl": "https://example.com/jordan-portfolio",
+    "github": "https://github.com/example-jordan",
+    "visaStatus": "Authorized to work in Australia"
+  },
+  "location": {
+    "defaultLocation": "Sydney NSW",
+    "homeLabel": "Hills",
+    "metroLabel": "M1 Metro",
+    "genericCityPattern": "^(?:sydney(?:,\\s*nsw|\\s+nsw)?(?:\\s*\\(hybrid\\))?|sydney,\\s*new south wales,\\s*australia)$",
+    "remoteResolvedLabel": "Remote (Sydney NSW)",
+    "remoteWorkPattern": "\\bremote\\b",
+    "remoteOnsiteConflictPattern": "\\b5 days\\b",
+    "genericSuburbHints": [
+      {
+        "pattern": "\\b(?:sydney cbd|sydney's cbd|cbd offices?|cbd location|cbd barristers|cbd medical|martin place|barangaroo|wynyard|town hall|qvb|the strand|sydney central|close to central station)\\b",
+        "resolved": "Sydney CBD, NSW"
+      },
+      {
+        "pattern": "\\bmacquarie park\\b",
+        "resolved": "Macquarie Park, NSW"
+      },
+      {
+        "pattern": "\\bnorth sydney\\b",
+        "resolved": "North Sydney, NSW"
+      },
+      {
+        "pattern": "\\bst\\.?\\s*leonards\\b",
+        "resolved": "St Leonards, NSW"
+      },
+      {
+        "pattern": "\\bcrows nest\\b",
+        "resolved": "Crows Nest, NSW"
+      },
+      {
+        "pattern": "\\bsurry hills\\b",
+        "resolved": "Surry Hills, NSW"
+      },
+      {
+        "pattern": "\\beveleigh\\b",
+        "resolved": "Eveleigh, NSW"
+      },
+      {
+        "pattern": "\\bparramatta\\b",
+        "resolved": "Parramatta, NSW"
+      },
+      {
+        "pattern": "\\bpyrmont\\b",
+        "resolved": "Pyrmont, NSW"
+      },
+      {
+        "pattern": "\\bleichhardt\\b",
+        "resolved": "Leichhardt, NSW"
+      },
+      {
+        "pattern": "\\bbroadway\\b",
+        "resolved": "Ultimo / Broadway, NSW"
+      },
+      {
+        "pattern": "\\bpennant hills\\b",
+        "resolved": "Pennant Hills, NSW"
+      },
+      {
+        "pattern": "\\brandwick\\b",
+        "resolved": "Randwick, NSW"
+      },
+      {
+        "pattern": "\\bwest ryde\\b",
+        "resolved": "West Ryde, NSW"
+      },
+      {
+        "pattern": "\\brhodes\\b",
+        "resolved": "Rhodes, NSW"
+      }
+    ],
+    "tiers": [
+      {
+        "kind": "regex",
+        "score": 5.0,
+        "localZone": true,
+        "directTransit": true,
+        "transitNote": "Direct M1 Metro NW (0 transfers)",
+        "pattern": "\\b(rouse hill|tallawong|kellyville|bella vista|norwest|castle hill|castle towers|cherrybrook|epping|macquarie park|macquarie university|north ryde|chatswood)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 4.8,
+        "localZone": false,
+        "directTransit": true,
+        "transitNote": "Direct M1 Metro Lower North Shore (0 transfers, ~38m)",
+        "pattern": "\\b(crows nest|victoria cross|north sydney)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 4.7,
+        "localZone": false,
+        "directTransit": true,
+        "transitNote": "Direct M1 Metro CBD (0 transfers, ~44m)",
+        "pattern": "\\b(barangaroo|martin place|sydney cbd|gadigal|wynyard|town hall|qvb|the strand|sydney central)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 4.6,
+        "localZone": false,
+        "directTransit": true,
+        "transitNote": "Direct M1 Metro Central/South (0 transfers, ~47m)",
+        "pattern": "\\b(central station|surry hills|ultimo|broadway|haymarket|eveleigh|redfern|waterloo)\\b"
+      },
+      {
+        "kind": "remote",
+        "score": 4.6,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Remote within Australia (no commute)"
+      },
+      {
+        "kind": "regex",
+        "score": 4.5,
+        "localZone": false,
+        "directTransit": true,
+        "transitNote": "1-stop rail off M1 Metro (~42-52m)",
+        "pattern": "\\b(st\\.?\\s*leonards|artarmon|sydenham)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 4.4,
+        "localZone": false,
+        "directTransit": true,
+        "transitNote": "Metro to Epping + T9 rail (~35-45m)",
+        "pattern": "\\b(thornleigh|rhodes|west ryde|meadowbank)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 4.4,
+        "localZone": false,
+        "directTransit": true,
+        "transitNote": "Metro to Epping + T9 rail (~35-45m)",
+        "pattern": "\\bpennant hills\\b",
+        "excludePattern": "\\bwest\\s+pennant\\s+hills\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 4.3,
+        "localZone": false,
+        "directTransit": true,
+        "transitNote": "Direct T-way bus / Metro+rail hub (~35-55m)",
+        "pattern": "\\b(blacktown|parramatta|westmead|harris park|hornsby|asquith|pyrmont)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 4.2,
+        "localZone": true,
+        "directTransit": false,
+        "transitNote": "Hills bus corridor (no Metro station)",
+        "pattern": "\\b(baulkham hills|winston hills|west pennant hills|hills district)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 3.9,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Metro + 1 inner train/bus (~50-60m)",
+        "pattern": "\\b(bondi junction|newtown|camperdown|potts point|paddington|lane cove)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 3.7,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "1-2 transfers rail/bus (~55-65m)",
+        "pattern": "\\b(alexandria|mascot|moore park|leichhardt|glebe|auburn|lidcombe|seven hills|mount druitt|doonside)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 3.5,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Multi-transfer bus/rail (~60-75m, no direct rail)",
+        "pattern": "\\b(homebush|sydney olympic park|carlingford|north rocks|gladesville|drummoyne|five dock|rozelle|western sydney)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 3.2,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Sydney Airport (far south)",
+        "pattern": "\\bsydney international airport\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 3.0,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Long multi-transfer commute (65-80m)",
+        "pattern": "\\b(randwick|double bay|rose bay|bellevue hill|hillsdale|botany|rockdale|hurstville|riverwood)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 2.8,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Car-dependent semi-rural (no rail, 60-75m bus + walk)",
+        "pattern": "\\bdural\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 2.4,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Car-dependent industrial (no train, 70-95m multi-bus)",
+        "pattern": "\\b(eastern creek|glendenning|arndell park|prospect|wetherill park|smithfield|yennora|villawood|yagoona|lakemba)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 2.2,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Far outer Sydney / no practical PT (80-120m+)",
+        "pattern": "\\b(penrith|st marys|erskine park|warwick farm|liverpool|casula|west hoxton|ingleburn|campbelltown|sutherland|kirrawee|caringbah|belrose|brookvale|mona vale)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 1.8,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Rural / unreachable by public transport without a car",
+        "pattern": "\\bglenorie\\b"
+      }
+    ],
+    "fallbackCityPattern": "\\bsydney\\b",
+    "fallbackCityScore": 4.2,
+    "fallbackCityLocalZone": false,
+    "fallbackCityDirectTransit": true,
+    "fallbackCityNote": "Sydney (CBD/Metro corridor assumed)",
+    "defaultScore": 4.0
+  },
+  "fit": {
+    "summaryNotes": {
+      "retail": "Matches 5yr Sales Associate + POS/stock experience",
+      "officeAdmin": "Matches client triage, docs & customer service",
+      "itSupport": "Matches TFS cross-OS support + Relay Desk / Linux",
+      "tech": "Matches UNSW CS + TypeScript/Java/Rust/k3s portfolio"
+    }
+  },
+  "resumes": [
+    {
+      "key": "Tech",
+      "file": "Resume_Tech.pdf",
+      "subtitle": "Software Engineering / DevOps / Systems"
+    },
+    {
+      "key": "IT Support",
+      "file": "Resume_IT_Support.pdf",
+      "subtitle": "Service Desk / Level 1 Support / Helpdesk"
+    },
+    {
+      "key": "Retail & Admin",
+      "file": "Resume_Retail_Admin.pdf",
+      "subtitle": "Retail Sales / Office Administration"
+    }
+  ],
+  "reportPreset": {
+    "name": "workforce-au",
+    "documentTitlePrefix": "Workforce Australia Job Search Effort",
+    "heading": "Workforce Australia - Job Search Effort Evidence",
+    "footerLabel": "Workforce Australia PBAS Evidence",
+    "maxBytes": 3145728,
+    "localeRegion": "AU"
+  },
+  "portal": {
+    "defaultPortal": "SEEK",
+    "seekSiteKey": "AU-Main",
+    "seekWhere": "All Sydney NSW"
+  },
+  "quickApply": {
+    "templates": {
+      "Tech": {
+        "paragraphs": [
+          "I'm writing to apply for the {{role}}{{locationNote}} position at {{companyPhrase}}. Based in {{shortLocation}}, I build tested backend and full-stack software systems with explicit state machines and real SQL databases.",
+          "My engineering portfolio focuses on automated verification across TypeScript, Java, and Rust services alongside Linux/Kubernetes infrastructure.",
+          "Thank you for considering my application. I look forward to the opportunity to contribute to {{companyPhrase}}."
+        ],
+        "pitch": "Based in {{shortLocation}}, I'm applying for {{role}}{{locationPhrase}} at {{companyPhrase}}, bringing full-stack and backend software engineering experience across TypeScript, Java, Rust, and Linux infrastructure.",
+        "signOff": "Yours faithfully,"
+      },
+      "IT Support": {
+        "paragraphs": [
+          "I'm writing to apply for the {{role}}{{locationNote}} role with {{companyPhrase}}. Based in {{shortLocation}}, I combine hands-on technical troubleshooting across Windows, macOS, and Linux with structured customer service.",
+          "I focus on isolating application vs environment issues cleanly, documenting clear resolutions in plain language, and tracking tickets through structured SLAs.",
+          "I'd welcome the chance to bring reliable root-cause triage and clear user communication to {{companyPhrase}}."
+        ],
+        "pitch": "Applying for {{role}}{{locationPhrase}} at {{companyPhrase}}, combining cross-OS defect triage across Windows, macOS, and Linux with calm customer-facing support.",
+        "signOff": "Yours faithfully,"
+      },
+      "Office Admin": {
+        "paragraphs": [
+          "I'm writing to express my interest in the {{role}}{{locationNote}} opportunity with {{companyPhrase}}. Based in {{shortLocation}}, I bring experience in structured record-keeping, customer enquiry triage, and clear written documentation.",
+          "Across client support and store operations roles, I have handled enquiries end-to-end, maintained inventory and database accuracy, and trained new teammates on standard procedures.",
+          "Thank you for your time and consideration. I look forward to speaking further about how I can support {{companyPhrase}}."
+        ],
+        "pitch": "Based in {{shortLocation}}, I bring strong structured record-keeping, client enquiry handling, and coordination skills for {{role}} at {{companyPhrase}}.",
+        "signOff": "Yours sincerely,"
+      },
+      "Retail": {
+        "paragraphs": [
+          "I'm writing to apply for the {{role}}{{locationNote}} position at {{companyPhrase}}. Based in {{shortLocation}}, I enjoy guiding customers to the right product while keeping store operations organised.",
+          "Across customer-facing retail roles, I processed POS transactions accurately, handled enquiries and returns calmly, replenished stock, and supported new team members.",
+          "Thank you for considering my application. I'd welcome the opportunity to contribute to {{companyPhrase}}."
+        ],
+        "pitch": "Based in {{shortLocation}} with customer-facing retail sales and POS operations experience, I'd bring calm floor service and dependable stock support to {{role}}{{locationPhrase}} at {{companyPhrase}}.",
+        "signOff": "Yours sincerely,"
+      }
+    }
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "profileId": "example",
+  "candidate": {
+    "fullName": "Alex Rivera",
+    "firstName": "Alex",
+    "lastName": "Rivera",
+    "email": "alex@example.com",
+    "phone": "555-0148",
+    "location": "Metro City, Example State",
+    "shortLocation": "Metro City",
+    "portfolioUrl": "https://example.com/portfolio",
+    "github": "https://github.com/example-candidate",
+    "visaStatus": "Authorized to work without sponsorship"
+  },
+  "location": {
+    "defaultLocation": "Metro City",
+    "homeLabel": "Local Zone",
+    "metroLabel": "Direct Transit",
+    "genericCityPattern": "^(?:metro city(?:,\\s*example state)?(?:\\s*\\(hybrid\\))?)$",
+    "remoteResolvedLabel": "Remote (Metro City)",
+    "remoteWorkPattern": "\\bremote\\b",
+    "remoteOnsiteConflictPattern": "\\b5 days\\b",
+    "genericSuburbHints": [
+      {
+        "pattern": "\\b(?:central district|downtown|civic center)\\b",
+        "resolved": "Central District, Metro City"
+      },
+      {
+        "pattern": "\\btech park\\b",
+        "resolved": "Tech Park, Metro City"
+      },
+      {
+        "pattern": "\\bharborfront\\b",
+        "resolved": "Harborfront, Metro City"
+      },
+      {
+        "pattern": "\\bnorthside\\b",
+        "resolved": "Northside, Metro City"
+      }
+    ],
+    "tiers": [
+      {
+        "kind": "regex",
+        "score": 5.0,
+        "localZone": true,
+        "directTransit": true,
+        "transitNote": "Direct Light Rail home corridor (0 transfers)",
+        "pattern": "\\b(northside|tech park|innovation hub|greenway)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 4.7,
+        "localZone": false,
+        "directTransit": true,
+        "transitNote": "Direct Downtown Rail (~25m)",
+        "pattern": "\\b(central district|downtown|civic center|harborfront)\\b"
+      },
+      {
+        "kind": "remote",
+        "score": 4.6,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Remote (no commute)"
+      },
+      {
+        "kind": "regex",
+        "score": 4.3,
+        "localZone": false,
+        "directTransit": true,
+        "transitNote": "Single-transfer regional rail (~35-45m)",
+        "pattern": "\\b(westgate|midtown|riverside|oakwood)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 4.2,
+        "localZone": true,
+        "directTransit": false,
+        "transitNote": "Local bus corridor (no rail station)",
+        "pattern": "\\b(local zone|hillview|ridgecrest)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 3.5,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Multi-transfer suburban bus (~60m)",
+        "pattern": "\\b(southbay|eastside|airport industrial)\\b"
+      },
+      {
+        "kind": "regex",
+        "score": 2.4,
+        "localZone": false,
+        "directTransit": false,
+        "transitNote": "Car-dependent outer industrial zone (~80m+)",
+        "pattern": "\\b(outer logistics park|far west depot)\\b"
+      }
+    ],
+    "fallbackCityPattern": "\\bmetro city\\b",
+    "fallbackCityScore": 4.2,
+    "fallbackCityLocalZone": false,
+    "fallbackCityDirectTransit": true,
+    "fallbackCityNote": "Metro City (central transit assumed)",
+    "defaultScore": 4.0
+  },
+  "fit": {
+    "summaryNotes": {
+      "retail": "Matches customer-facing retail sales, POS, and store operations experience",
+      "officeAdmin": "Matches client triage, structured records, and administrative support",
+      "itSupport": "Matches cross-OS troubleshooting, ticketing workflows, and Linux/network basics",
+      "tech": "Matches software engineering, backend APIs, databases, and systems portfolio"
+    }
+  },
+  "resumes": [
+    {
+      "key": "Tech",
+      "file": "Resume_Tech.pdf",
+      "subtitle": "Software Engineering / DevOps / Systems"
+    },
+    {
+      "key": "IT Support",
+      "file": "Resume_IT_Support.pdf",
+      "subtitle": "Service Desk / Level 1 Support / Helpdesk"
+    },
+    {
+      "key": "Retail & Admin",
+      "file": "Resume_Retail_Admin.pdf",
+      "subtitle": "Retail Sales / Office Administration"
+    }
+  ],
+  "reportPreset": {
+    "name": "generic",
+    "documentTitlePrefix": "Job Search Activity Log",
+    "heading": "Job Search Activity & Evidence Report",
+    "footerLabel": "Job Search Activity Evidence",
+    "maxBytes": 3145728,
+    "localeRegion": "US"
+  },
+  "portal": {
+    "defaultPortal": "SEEK",
+    "seekSiteKey": "AU-Main",
+    "seekWhere": "All Sydney NSW"
+  },
+  "quickApply": {
+    "templates": {
+      "Tech": {
+        "paragraphs": [
+          "I'm writing to apply for the {{role}}{{locationNote}} position at {{companyPhrase}}. As a software engineer based in {{shortLocation}}, I focus on building reliable backend APIs, explicit state machines, and well-tested database-backed applications.",
+          "My recent engineering projects emphasize automated verification across full-stack TypeScript, Java, and Rust services alongside containerised Linux deployments and clear technical documentation.",
+          "Thank you for considering my application. I welcome the opportunity to discuss how I can contribute to {{companyPhrase}}."
+        ],
+        "pitch": "I'm applying for {{role}}{{locationPhrase}} at {{companyPhrase}}, bringing backend and full-stack software engineering experience across TypeScript, Java, Rust, SQL databases, and Linux deployments.",
+        "signOff": "Yours faithfully,"
+      },
+      "IT Support": {
+        "paragraphs": [
+          "I'm writing to apply for the {{role}}{{locationNote}} role with {{companyPhrase}}. Based in {{shortLocation}}, I combine methodical root-cause technical troubleshooting with patient customer-facing communication.",
+          "I have hands-on experience reproducing defects across Windows, macOS, and Linux environments, managing service-desk ticket queues with clear SLA tracking, and documenting step-by-step fixes for non-technical users.",
+          "I'd welcome the chance to bring reliable incident triage and clear user support to {{companyPhrase}}."
+        ],
+        "pitch": "I'm applying for the {{role}} role{{locationPhrase}} at {{companyPhrase}}, combining cross-OS technical troubleshooting across Windows, macOS, and Linux with structured service-desk communication.",
+        "signOff": "Yours faithfully,"
+      },
+      "Office Admin": {
+        "paragraphs": [
+          "I'm writing to express my interest in the {{role}}{{locationNote}} opportunity with {{companyPhrase}}. Based in {{shortLocation}}, I bring strong habits in structured record-keeping, customer enquiry resolution, and accurate documentation.",
+          "Across previous customer operations and coordination roles, I have managed day-to-day enquiries end-to-end, maintained inventory and database records, and supported teammates with clear standard procedures.",
+          "Thank you for your time and consideration. I look forward to speaking further about how I can support {{companyPhrase}}."
+        ],
+        "pitch": "I'm based in {{shortLocation}} with strong experience in structured record-keeping, customer enquiry handling, and team coordination, and would love to support {{role}} at {{companyPhrase}}.",
+        "signOff": "Yours sincerely,"
+      },
+      "Retail": {
+        "paragraphs": [
+          "I'm writing to apply for the {{role}}{{locationNote}} position at {{companyPhrase}}. Based in {{shortLocation}}, I enjoy helping customers find the right product while keeping daily store operations organised and reliable.",
+          "Through prior customer-facing retail and service roles, I handled POS transactions accurately during busy periods, resolved enquiries and returns calmly, and kept stock presentation up to standard.",
+          "Thank you for considering my application. I'd welcome the opportunity to contribute to {{companyPhrase}} and discuss my availability."
+        ],
+        "pitch": "I'm based in {{shortLocation}} with customer-facing retail sales and operations experience, bringing calm floor service, accurate POS handling, and dependable stock support to {{role}}{{locationPhrase}} at {{companyPhrase}}.",
+        "signOff": "Yours sincerely,"
+      }
+    }
+  }
+}

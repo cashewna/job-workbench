@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="428" viewBox="0 0 840 428" role="img" aria-label="Backend Memory Footprint: Idle vs 2000-Row Post-Load RSS (↓ Lower is better)">
+  <rect x="0.5" y="0.5" width="839" height="427" rx="10" fill="#ffffff" stroke="#cbd5e1" />
+  <text x="20" y="28" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" fill="#0f172a">Backend Memory Footprint: Idle vs 2000-Row Post-Load RSS <tspan fill="#2563eb" font-size="13">(↓ Lower is better)</tspan></text>
+  <text x="20" y="46" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11.5" fill="#475569">Linux /proc/&lt;pid&gt;/status VmRSS in MiB before and immediately after k6 load</text>
+  <rect x="20" y="57" width="12" height="12" rx="3" fill="#059669" />
+  <text x="37" y="67" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#0f172a">Idle RSS (MiB)</text>
+  <rect x="159.2" y="57" width="12" height="12" rx="3" fill="#2563eb" />
+  <text x="176.2" y="67" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#0f172a">Post-2000-Row Load RSS (MiB)</text>
+  <line x1="225.0" y1="76" x2="225.0" y2="404" stroke="#e2e8f0" stroke-dasharray="" />
+  <text x="225.0" y="421" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">0.0</text>
+  <line x1="350.0" y1="76" x2="350.0" y2="404" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="350.0" y="421" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">146.1</text>
+  <line x1="475.0" y1="76" x2="475.0" y2="404" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="475.0" y="421" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">292.1</text>
+  <line x1="600.0" y1="76" x2="600.0" y2="404" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="600.0" y="421" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">438.2</text>
+  <line x1="725.0" y1="76" x2="725.0" y2="404" stroke="#e2e8f0" stroke-dasharray="3,3" />
+  <text x="725.0" y="421" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#475569">584.2</text>
+  <text x="215" y="102.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Rust (Axum)</text>
+  <rect x="225" y="82.0" width="8.7" height="14" rx="3" fill="#059669" />
+  <text x="240.7" y="93.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">10.1 MiB</text>
+  <rect x="225" y="100.0" width="80.8" height="14" rx="3" fill="#2563eb" />
+  <text x="312.8" y="111.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">94.4 MiB</text>
+  <text x="215" y="148.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Bun 1.4 + Hono</text>
+  <rect x="225" y="128.0" width="34.0" height="14" rx="3" fill="#059669" />
+  <text x="266.0" y="139.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">39.7 MiB</text>
+  <rect x="225" y="146.0" width="51.7" height="14" rx="3" fill="#2563eb" />
+  <text x="283.7" y="157.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">60.4 MiB</text>
+  <text x="215" y="194.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Quarkus (Native)</text>
+  <rect x="225" y="174.0" width="42.8" height="14" rx="3" fill="#059669" />
+  <text x="274.8" y="185.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">50.0 MiB</text>
+  <rect x="225" y="192.0" width="117.0" height="14" rx="3" fill="#2563eb" />
+  <text x="349.0" y="203.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">136.7 MiB</text>
+  <text x="215" y="240.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Spring Boot (Native)</text>
+  <rect x="225" y="220.0" width="72.4" height="14" rx="3" fill="#059669" />
+  <text x="304.4" y="231.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">84.6 MiB</text>
+  <rect x="225" y="238.0" width="106.3" height="14" rx="3" fill="#2563eb" />
+  <text x="338.3" y="249.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">124.2 MiB</text>
+  <text x="215" y="286.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Node 26 + Hono</text>
+  <rect x="225" y="266.0" width="104.4" height="14" rx="3" fill="#059669" />
+  <text x="336.4" y="277.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">121.9 MiB</text>
+  <rect x="225" y="284.0" width="260.8" height="14" rx="3" fill="#2563eb" />
+  <text x="492.8" y="295.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">304.8 MiB</text>
+  <text x="215" y="332.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Quarkus (JVM)</text>
+  <rect x="225" y="312.0" width="182.4" height="14" rx="3" fill="#059669" />
+  <text x="414.4" y="323.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">213.1 MiB</text>
+  <rect x="225" y="330.0" width="438.1" height="14" rx="3" fill="#2563eb" />
+  <text x="670.1" y="341.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">511.9 MiB</text>
+  <text x="215" y="378.0" text-anchor="end" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#0f172a">Spring Boot (JVM)</text>
+  <rect x="225" y="358.0" width="290.6" height="14" rx="3" fill="#059669" />
+  <text x="522.6" y="369.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">339.6 MiB</text>
+  <rect x="225" y="376.0" width="500.0" height="14" rx="3" fill="#2563eb" />
+  <text x="732.0" y="387.0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#0f172a">584.2 MiB</text>
+</svg>

@@ -1,0 +1,24 @@
+{
+  "name": "job-workbench-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*",
+    "frontends/react-app",
+    "frontends/solid-app",
+    "frontends/angular-app",
+    "tests/e2e"
+  ],
+  "scripts": {
+    "generate:api": "npm --workspace=@job-workbench/api-client run generate",
+    "typecheck:packages": "npm --workspace=@job-workbench/api-client run typecheck && npm --workspace=@job-workbench/quick-apply run typecheck",
+    "test:packages": "npm --workspace=@job-workbench/api-client test && npm --workspace=@job-workbench/quick-apply test",
+    "build:frontends": "npm --workspace=@job-workbench/react-app run build && npm --workspace=@job-workbench/solid-app run build && npm --workspace=@job-workbench/angular-app run build",
+    "bench:backends": "node benchmarks/run-backends.mjs",
+    "bench:frontends": "node benchmarks/run-frontends.mjs",
+    "bench:report": "node benchmarks/generate-report.mjs"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

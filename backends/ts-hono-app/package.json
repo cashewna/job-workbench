@@ -1,0 +1,21 @@
+{
+  "name": "job-workbench-ts-hono",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:node": "node --experimental-strip-types --test tests/scoring-parity.test.ts",
+    "test:bun": "bun test tests/scoring-parity.test.ts",
+    "start:node": "node --experimental-strip-types src/node-server.ts",
+    "start:bun": "bun run src/bun-server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.11",
+    "hono": "^4.12.14"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}
