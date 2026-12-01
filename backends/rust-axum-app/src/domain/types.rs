@@ -7,6 +7,7 @@ pub enum Sector {
     #[serde(rename = "Office Admin")]
     OfficeAdmin,
     Retail,
+    Other,
 }
 
 impl Sector {
@@ -15,6 +16,7 @@ impl Sector {
             Sector::Tech => "Tech",
             Sector::OfficeAdmin => "Office Admin",
             Sector::Retail => "Retail",
+            Sector::Other => "Other",
         }
     }
 }
@@ -261,6 +263,7 @@ pub struct CatalogCounts {
     pub tech: usize,
     pub office_admin: usize,
     pub retail: usize,
+    pub other: usize,
     pub hills: usize,
     pub metro_cbd: usize,
     pub urgent: usize,

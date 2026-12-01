@@ -168,6 +168,7 @@ public class WorkbenchRepository {
         int techCount = 0;
         int officeAdminCount = 0;
         int retailCount = 0;
+        int otherCount = 0;
         int hillsCount = 0;
         int metroCbdCount = 0;
         int urgentCount = 0;
@@ -238,6 +239,7 @@ public class WorkbenchRepository {
                 case "Tech" -> techCount++;
                 case "Office Admin" -> officeAdminCount++;
                 case "Retail" -> retailCount++;
+                case "Other" -> otherCount++;
                 default -> {}
             }
             if (rec.hills()) hillsCount++;
@@ -247,7 +249,7 @@ public class WorkbenchRepository {
 
         jobs.sort(CATALOG_COMPARATOR);
         return new ActiveCatalogData(
-                new CatalogCounts(jobs.size(), freshCount, techCount, officeAdminCount, retailCount, hillsCount, metroCbdCount, urgentCount),
+                new CatalogCounts(jobs.size(), freshCount, techCount, officeAdminCount, retailCount, otherCount, hillsCount, metroCbdCount, urgentCount),
                 jobs,
                 monthApplied
         );

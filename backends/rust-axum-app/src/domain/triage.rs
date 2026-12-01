@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 static RETAIL_PRIMARY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(?:\bteam member\b\s*-|\b(?:retail|sales assistant|sales associate|shop assistant|stylist|merchandising|store seasonal|showroom sales|customer service|retail consultant|retail professional|salesperson)\b)")
+    Regex::new(r"(?i)(?:\bteam member\b\s*-|\b(?:retail|sales assistant|sales associate|shop assistant|stylist|merchandising|store seasonal|showroom sales|customer service|retail consultant|retail professional|salesperson|stocktake|nightfill|checkout|cashier|storeperson|barista|crew member)\b)")
         .unwrap()
 });
 static RETAIL_EXCLUDE: LazyLock<Regex> = LazyLock::new(|| {
@@ -35,6 +35,18 @@ static ADMIN_EXCLUDE: LazyLock<Regex> = LazyLock::new(|| {
 });
 static RETAIL_SALES_FALLBACK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\b(retail.*sales|sales.*retail)\b").unwrap());
+static NON_TECH_DOMAIN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(accountant|accounting|accounts payable|accounts receivable|bookkeeper|auditor|tax|payroll|clinical|nurse|nursing|medical|dental|doctor|pharmacist|physio|therapist|psychologist|healthcare|aged care|ndis|disability support|childcare|early childhood|teacher|educator|tutor|traffic control|labourer|laborer|carpenter|electrician|plumber|welder|mechanic|forklift|warehouse|picker|packer|driver|delivery|cleaner|cleaning|housekeep(?:er|ing)|chef|cook|kitchen|waiter|waitress|hospitality|bartender|security guard|security officer|construction|scaffold(?:er|ing)?|concreter|painter|landscap(?:er|ing)|gardener|solicitor|lawyer|paralegal|real estate|property manager)\b")
+        .unwrap()
+});
+static TECH_ROLE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\bi\.t\.|\b(?:it|software|developer|engineer|devops|sre|site reliability|sysadmin|system(?:s)? admin|network|cloud|cyber|security analyst|soc|data (?:analyst|engineer|scientist|analytics)|machine learning|ml|ai|artificial intelligence|full[- ]?stack|front[- ]?end|back[- ]?end|web dev|mobile dev|android|ios|qa|quality assurance|tester|testing|automation|service desk|help ?desk|desktop support|application support|technical support|support analyst|support technician|database|dba|sql|linux|unix|infrastructure|platform|ict|technology|tech|computer|programmer|coding|digital|scrum|agile|product (?:manager|owner|analyst)|business analyst|erp|sap|salesforce|servicenow|sharepoint|power bi|tableau|ux|ui|firmware|embedded|robotics|hardware|telecommunications)\b")
+        .unwrap()
+});
+static TECH_SUBC: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(developers|programmers|engineering - software|help desk|it support|networks|systems administration|security|testing|quality assurance|database|business/systems analysts|web development|cloud|devops|data warehousing|architects|telecommunications|information & communication technology)\b")
+        .unwrap()
+});
 
 static SUPPORT_ROLE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(it support|service desk|help ?desk|desktop support|application support|technical support|support engineer|support analyst|support technician|systems engineer|system administrator|systems administrator|network|cloud support|software tester)\b")
@@ -128,14 +140,21 @@ pub fn classify_and_score_with_profile(
         .unwrap_or("Not specified");
     let raw_meta = entry.raw_meta.as_deref().unwrap_or("");
 
+    let subc = jd_info
+        .and_then(|j| j.subclassification.as_deref())
+        .unwrap_or("");
     let sector = if RETAIL_PRIMARY.is_match(role) && !RETAIL_EXCLUDE.is_match(role) {
         Sector::Retail
     } else if ADMIN_PRIMARY.is_match(role) && !ADMIN_EXCLUDE.is_match(role) {
         Sector::OfficeAdmin
     } else if RETAIL_SALES_FALLBACK.is_match(role) {
         Sector::Retail
-    } else {
+    } else if !NON_TECH_DOMAIN.is_match(role)
+        && (TECH_ROLE.is_match(role) || (!subc.is_empty() && TECH_SUBC.is_match(subc)))
+    {
         Sector::Tech
+    } else {
+        Sector::Other
     };
 
     let loc = score_location_with_profile(entry.location.as_deref(), Some(role), jd_info, profile);
@@ -154,7 +173,7 @@ pub fn classify_and_score_with_profile(
     let is_support_role = SUPPORT_ROLE.is_match(role);
     let is_graduate_or_junior = GRAD_OR_JUNIOR.is_match(role);
 
-    let resume_track = if sector == Sector::Retail || sector == Sector::OfficeAdmin {
+    let resume_track = if matches!(sector, Sector::Retail | Sector::OfficeAdmin | Sector::Other) {
         ResumeTrack::RetailAndAdmin
     } else if is_support_role && !IT_SUPPORT_TRACK_EXCLUDE.is_match(role) {
         ResumeTrack::ItSupport
@@ -234,6 +253,9 @@ pub fn classify_and_score_with_profile(
         match sector {
             Sector::Retail => note_parts.push(profile.fit_notes.retail.clone()),
             Sector::OfficeAdmin => note_parts.push(profile.fit_notes.office_admin.clone()),
+            Sector::Other => {
+                note_parts.push("Outside target sectors (Tech / Office Admin / Retail)".to_string())
+            }
             Sector::Tech if resume_track == ResumeTrack::ItSupport => {
                 note_parts.push(profile.fit_notes.it_support.clone())
             }
@@ -502,6 +524,7 @@ pub fn build_jobs_catalog_with_profile(
             Sector::Tech => counts.tech += 1,
             Sector::OfficeAdmin => counts.office_admin += 1,
             Sector::Retail => counts.retail += 1,
+            Sector::Other => counts.other += 1,
         }
         if job.hills {
             counts.hills += 1;

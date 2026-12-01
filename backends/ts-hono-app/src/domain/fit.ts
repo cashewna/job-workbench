@@ -101,7 +101,7 @@ export function scoreFitFromJd(entry: JobInput, sector: Sector, jdInfo?: JdIntel
   const isGraduateOrJunior = GRAD_OR_JUNIOR.test(fullText);
   const isExplicitlyRescuedEntry = RESCUED_ENTRY.test(fullText);
 
-  if (sector === 'Tech' && (NON_TECH_SUBC.test(subc) || NON_TECH_GRAD_ROLE.test(role))) {
+  if ((sector === 'Tech' || sector === 'Other') && (NON_TECH_SUBC.test(subc) || NON_TECH_GRAD_ROLE.test(role))) {
     return { fitScore: 2.5, reason: 'Non-software/support graduate or sales/events stream', licenceRisk: false };
   }
   if (GIG_BUILD_IT.test(jdText) || GIG_QA_RATER.test(role) || GIG_HOURLY.test(compText)) {
@@ -126,6 +126,9 @@ export function scoreFitFromJd(entry: JobInput, sector: Sector, jdInfo?: JdIntel
     if (ADMIN_POS.test(fullText)) fitScore += 0.2;
     if (ADMIN_MED.test(fullText)) fitScore -= 0.4;
     if (ADMIN_SPEC.test(role)) fitScore -= 0.5;
+  } else if (sector === 'Other') {
+    fitScore = 2.2;
+    reason = 'Outside target sectors (Tech / Office Admin / Retail)';
   } else {
     if (isExplicitlyRescuedEntry) {
       fitScore = 4.7;

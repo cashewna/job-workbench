@@ -27,11 +27,14 @@ import {
   stripTrailingSlash,
 } from './url.ts';
 
-const RETAIL_PRIMARY = /(?:\bteam member\b\s*-|\b(?:retail|sales assistant|sales associate|shop assistant|stylist|merchandising|store seasonal|showroom sales|customer service|retail consultant|retail professional|salesperson)\b)/i;
+const RETAIL_PRIMARY = /(?:\bteam member\b\s*-|\b(?:retail|sales assistant|sales associate|shop assistant|stylist|merchandising|store seasonal|showroom sales|customer service|retail consultant|retail professional|salesperson|stocktake|nightfill|checkout|cashier|storeperson|barista|crew member)\b)/i;
 const RETAIL_EXCLUDE = /\b(it|support|technology deployment|software|developer|engineer|devops|admin|system)\b/i;
 const ADMIN_PRIMARY = /\b(receptionist|admin(?:istrator|istration|istrative)?|office coordinator|data entry|secretary|guest services|front desk|team assistant|junior associate.*insurance|client support representative|workplace coordinator)\b/i;
 const ADMIN_EXCLUDE = /\b(system administrator|systems administrator|network administrator|hr systems)\b/i;
 const RETAIL_SALES_FALLBACK = /\b(retail.*sales|sales.*retail)\b/i;
+const NON_TECH_DOMAIN = /\b(accountant|accounting|accounts payable|accounts receivable|bookkeeper|auditor|tax|payroll|clinical|nurse|nursing|medical|dental|doctor|pharmacist|physio|therapist|psychologist|healthcare|aged care|ndis|disability support|childcare|early childhood|teacher|educator|tutor|traffic control|labourer|laborer|carpenter|electrician|plumber|welder|mechanic|forklift|warehouse|picker|packer|driver|delivery|cleaner|cleaning|housekeep(?:er|ing)|chef|cook|kitchen|waiter|waitress|hospitality|bartender|security guard|security officer|construction|scaffold(?:er|ing)?|concreter|painter|landscap(?:er|ing)|gardener|solicitor|lawyer|paralegal|real estate|property manager)\b/i;
+const TECH_ROLE = /\bi\.t\.|\b(?:it|software|developer|engineer|devops|sre|site reliability|sysadmin|system(?:s)? admin|network|cloud|cyber|security analyst|soc|data (?:analyst|engineer|scientist|analytics)|machine learning|ml|ai|artificial intelligence|full[- ]?stack|front[- ]?end|back[- ]?end|web dev|mobile dev|android|ios|qa|quality assurance|tester|testing|automation|service desk|help ?desk|desktop support|application support|technical support|support analyst|support technician|database|dba|sql|linux|unix|infrastructure|platform|ict|technology|tech|computer|programmer|coding|digital|scrum|agile|product (?:manager|owner|analyst)|business analyst|erp|sap|salesforce|servicenow|sharepoint|power bi|tableau|ux|ui|firmware|embedded|robotics|hardware|telecommunications)\b/i;
+const TECH_SUBC = /\b(developers|programmers|engineering - software|help desk|it support|networks|systems administration|security|testing|quality assurance|database|business\/systems analysts|web development|cloud|devops|data warehousing|architects|telecommunications|information & communication technology)\b/i;
 
 const SUPPORT_ROLE = /\b(it support|service desk|help ?desk|desktop support|application support|technical support|support engineer|support analyst|support technician|systems engineer|system administrator|systems administrator|network|cloud support|software tester)\b/i;
 const IT_SUPPORT_TRACK_EXCLUDE = /\b(devops|sre|software engineer|software developer|systems engineer)\b/i;
@@ -78,13 +81,16 @@ export function classifyAndScore(
   const workType = entry.workType ?? 'Not specified';
   const rawMeta = entry.rawMeta ?? '';
 
-  let sector: Sector = 'Tech';
+  const subc = jdInfo?.subclassification ?? '';
+  let sector: Sector = 'Other';
   if (RETAIL_PRIMARY.test(role) && !RETAIL_EXCLUDE.test(role)) {
     sector = 'Retail';
   } else if (ADMIN_PRIMARY.test(role) && !ADMIN_EXCLUDE.test(role)) {
     sector = 'Office Admin';
   } else if (RETAIL_SALES_FALLBACK.test(role)) {
     sector = 'Retail';
+  } else if (!NON_TECH_DOMAIN.test(role) && (TECH_ROLE.test(role) || (subc !== '' && TECH_SUBC.test(subc)))) {
+    sector = 'Tech';
   }
 
   const loc = scoreLocation(entry.location, role, jdInfo, profile);
@@ -105,7 +111,7 @@ export function classifyAndScore(
   const isGraduateOrJunior = GRAD_OR_JUNIOR.test(role);
 
   let resumeTrack: ResumeTrack = 'Tech';
-  if (sector === 'Retail' || sector === 'Office Admin') {
+  if (sector === 'Retail' || sector === 'Office Admin' || sector === 'Other') {
     resumeTrack = 'Retail & Admin';
   } else if (isSupportRole && !IT_SUPPORT_TRACK_EXCLUDE.test(role)) {
     resumeTrack = 'IT Support';
@@ -159,6 +165,8 @@ export function classifyAndScore(
     noteParts.push(profile.fit.summaryNotes.retail);
   } else if (sector === 'Office Admin') {
     noteParts.push(profile.fit.summaryNotes.officeAdmin);
+  } else if (sector === 'Other') {
+    noteParts.push('Outside target sectors (Tech / Office Admin / Retail)');
   } else if (resumeTrack === 'IT Support') {
     noteParts.push(profile.fit.summaryNotes.itSupport);
   } else {
@@ -338,6 +346,7 @@ export function buildJobsCatalog(
     tech: 0,
     officeAdmin: 0,
     retail: 0,
+    other: 0,
     hills: 0,
     metroCbd: 0,
     urgent: 0,
@@ -347,6 +356,7 @@ export function buildJobsCatalog(
     if (job.sector === 'Tech') counts.tech += 1;
     else if (job.sector === 'Office Admin') counts.officeAdmin += 1;
     else if (job.sector === 'Retail') counts.retail += 1;
+    else if (job.sector === 'Other') counts.other += 1;
     if (job.hills) counts.hills += 1;
     if (job.metroCbd) counts.metroCbd += 1;
     if (job.urgent) counts.urgent += 1;

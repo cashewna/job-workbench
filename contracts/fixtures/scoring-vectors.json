@@ -615,7 +615,7 @@
         "teaser": "Coordinate corporate events."
       },
       "expected": {
-        "sector": "Tech",
+        "sector": "Other",
         "resolvedLocation": "Sydney CBD, NSW",
         "hills": false,
         "metroCbd": true,
@@ -624,8 +624,8 @@
         "licenceRisk": false,
         "rating": 2.9,
         "salary": "",
-        "resumeTrack": "Tech",
-        "clMode": "agy",
+        "resumeTrack": "Retail & Admin",
+        "clMode": "quick",
         "timing": "Posted 2026-11-25",
         "urgent": false,
         "fresh": true,
@@ -1090,6 +1090,138 @@
         "fresh": true,
         "note": "Rural / unreachable by public transport without a car · Dental clinic purchasing and supplier management."
       }
+    },
+    {
+      "id": "other-clinical-trial-intern",
+      "entry": {
+        "url": "https://www.seek.com.au/job/90000018",
+        "portal": "SEEK",
+        "seekId": "90000018",
+        "company": "Western Sydney University",
+        "role": "Clinical Trial Coordinator Internship",
+        "location": "Sydney NSW",
+        "workType": "Part time",
+        "posted": "2026-11-28",
+        "closes": "",
+        "rawMeta": ""
+      },
+      "jdInfo": {},
+      "expected": {
+        "sector": "Other",
+        "resolvedLocation": "Sydney NSW",
+        "hills": false,
+        "metroCbd": true,
+        "locScore": 4.2,
+        "fitScore": 2.2,
+        "licenceRisk": false,
+        "rating": 2.6,
+        "salary": "",
+        "resumeTrack": "Retail & Admin",
+        "clMode": "quick",
+        "timing": "Posted 2026-11-28",
+        "urgent": false,
+        "fresh": true,
+        "note": "Sydney (CBD/Metro corridor assumed) · Outside target sectors (Tech / Office Admin / Retail)"
+      }
+    },
+    {
+      "id": "other-exhibition-accountant",
+      "entry": {
+        "url": "https://www.seek.com.au/job/90000019",
+        "portal": "SEEK",
+        "seekId": "90000019",
+        "company": "Sculpture by the Sea",
+        "role": "Exhibition Accountant",
+        "location": "Surry Hills, Sydney NSW",
+        "workType": "Full time",
+        "posted": "2026-12-01",
+        "closes": "",
+        "rawMeta": ""
+      },
+      "jdInfo": {},
+      "expected": {
+        "sector": "Other",
+        "resolvedLocation": "Surry Hills, Sydney NSW",
+        "hills": false,
+        "metroCbd": true,
+        "locScore": 4.6,
+        "fitScore": 2.2,
+        "licenceRisk": false,
+        "rating": 2.6,
+        "salary": "",
+        "resumeTrack": "Retail & Admin",
+        "clMode": "quick",
+        "timing": "Posted 2026-12-01",
+        "urgent": false,
+        "fresh": true,
+        "note": "Direct M1 Metro Central/South (0 transfers, ~47m) · Outside target sectors (Tech / Office Admin / Retail)"
+      }
+    },
+    {
+      "id": "other-traffic-control-labourer",
+      "entry": {
+        "url": "https://www.seek.com.au/job/90000020",
+        "portal": "SEEK",
+        "seekId": "90000020",
+        "company": "Buildgroup Aus Services Pty Ltd",
+        "role": "traffic control / labourer",
+        "location": "Sydney NSW",
+        "workType": "Casual/Vacation",
+        "posted": "2026-12-01",
+        "closes": "",
+        "rawMeta": ""
+      },
+      "jdInfo": {},
+      "expected": {
+        "sector": "Other",
+        "resolvedLocation": "Sydney NSW",
+        "hills": false,
+        "metroCbd": true,
+        "locScore": 4.2,
+        "fitScore": 2.2,
+        "licenceRisk": false,
+        "rating": 2.6,
+        "salary": "",
+        "resumeTrack": "Retail & Admin",
+        "clMode": "quick",
+        "timing": "Posted 2026-12-01",
+        "urgent": false,
+        "fresh": true,
+        "note": "Sydney (CBD/Metro corridor assumed) · Outside target sectors (Tech / Office Admin / Retail)"
+      }
+    },
+    {
+      "id": "retail-woolworths-stocktake",
+      "entry": {
+        "url": "https://www.seek.com.au/job/90000021",
+        "portal": "SEEK",
+        "seekId": "90000021",
+        "company": "Woolworths Group",
+        "role": "Stocktake Assistant - Metro Sydney Area",
+        "location": "Sydney NSW",
+        "workType": "Casual/Vacation",
+        "posted": "2026-12-01",
+        "closes": "",
+        "rawMeta": ""
+      },
+      "jdInfo": {},
+      "expected": {
+        "sector": "Retail",
+        "resolvedLocation": "Sydney NSW",
+        "hills": false,
+        "metroCbd": true,
+        "locScore": 4.2,
+        "fitScore": 4.7,
+        "licenceRisk": false,
+        "rating": 4.5,
+        "salary": "",
+        "resumeTrack": "Retail & Admin",
+        "clMode": "quick",
+        "timing": "Posted 2026-12-01",
+        "urgent": false,
+        "fresh": true,
+        "note": "Sydney (CBD/Metro corridor assumed) · Matches 5yr Sales Associate + POS/stock experience"
+      }
     }
   ],
   "catalogCase": {
@@ -1114,6 +1246,7 @@
         "tech": 4,
         "officeAdmin": 0,
         "retail": 0,
+        "other": 0,
         "hills": 1,
         "metroCbd": 4,
         "urgent": 2

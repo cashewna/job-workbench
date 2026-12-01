@@ -238,7 +238,9 @@ pub fn score_fit_from_jd(entry: &JobInput, sector: Sector, jd_info: Option<&JdIn
     let is_graduate_or_junior = GRAD_OR_JUNIOR.is_match(&full_text);
     let is_explicitly_rescued_entry = RESCUED_ENTRY.is_match(&full_text);
 
-    if sector == Sector::Tech && (NON_TECH_SUBC.is_match(subc) || NON_TECH_GRAD_ROLE.is_match(role)) {
+    if matches!(sector, Sector::Tech | Sector::Other)
+        && (NON_TECH_SUBC.is_match(subc) || NON_TECH_GRAD_ROLE.is_match(role))
+    {
         return FitScore {
             fit_score: 2.5,
             reason: "Non-software/support graduate or sales/events stream".to_string(),
@@ -286,6 +288,10 @@ pub fn score_fit_from_jd(entry: &JobInput, sector: Sector, jd_info: Option<&JdIn
             if ADMIN_SPEC.is_match(role) {
                 fit_score -= 0.5;
             }
+        }
+        Sector::Other => {
+            fit_score = 2.2;
+            reason = "Outside target sectors (Tech / Office Admin / Retail)".to_string();
         }
         Sector::Tech => {
             if is_explicitly_rescued_entry {

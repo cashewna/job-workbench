@@ -367,7 +367,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        Sector: "Tech" | "Office Admin" | "Retail";
+        Sector: "Tech" | "Office Admin" | "Retail" | "Other";
         /** @enum {string} */
         TriageStatus: "Todo" | "Saved" | "Skip";
         /** @enum {string} */
@@ -442,6 +442,7 @@ export interface components {
             tech: number;
             officeAdmin: number;
             retail: number;
+            other: number;
             hills: number;
             metroCbd: number;
             urgent: number;

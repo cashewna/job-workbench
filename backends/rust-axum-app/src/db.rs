@@ -485,6 +485,7 @@ impl WorkbenchRepository {
                 crate::domain::types::Sector::Tech => counts.tech += 1,
                 crate::domain::types::Sector::OfficeAdmin => counts.office_admin += 1,
                 crate::domain::types::Sector::Retail => counts.retail += 1,
+                crate::domain::types::Sector::Other => counts.other += 1,
             }
             if rec.hills {
                 counts.hills += 1;

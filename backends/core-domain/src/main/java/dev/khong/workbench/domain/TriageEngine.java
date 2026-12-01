@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 public final class TriageEngine {
 
     private static final Pattern RETAIL_PRIMARY = Pattern.compile(
-            "(?:\\bteam member\\b\\s*-|\\b(?:retail|sales assistant|sales associate|shop assistant|stylist|merchandising|store seasonal|showroom sales|customer service|retail consultant|retail professional|salesperson)\\b)",
+            "(?:\\bteam member\\b\\s*-|\\b(?:retail|sales assistant|sales associate|shop assistant|stylist|merchandising|store seasonal|showroom sales|customer service|retail consultant|retail professional|salesperson|stocktake|nightfill|checkout|cashier|storeperson|barista|crew member)\\b)",
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern RETAIL_EXCLUDE = Pattern.compile(
@@ -37,6 +37,18 @@ public final class TriageEngine {
     );
     private static final Pattern RETAIL_SALES_FALLBACK = Pattern.compile(
             "\\b(retail.*sales|sales.*retail)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern NON_TECH_DOMAIN = Pattern.compile(
+            "\\b(accountant|accounting|accounts payable|accounts receivable|bookkeeper|auditor|tax|payroll|clinical|nurse|nursing|medical|dental|doctor|pharmacist|physio|therapist|psychologist|healthcare|aged care|ndis|disability support|childcare|early childhood|teacher|educator|tutor|traffic control|labourer|laborer|carpenter|electrician|plumber|welder|mechanic|forklift|warehouse|picker|packer|driver|delivery|cleaner|cleaning|housekeep(?:er|ing)|chef|cook|kitchen|waiter|waitress|hospitality|bartender|security guard|security officer|construction|scaffold(?:er|ing)?|concreter|painter|landscap(?:er|ing)|gardener|solicitor|lawyer|paralegal|real estate|property manager)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern TECH_ROLE = Pattern.compile(
+            "\\bi\\.t\\.|\\b(?:it|software|developer|engineer|devops|sre|site reliability|sysadmin|system(?:s)? admin|network|cloud|cyber|security analyst|soc|data (?:analyst|engineer|scientist|analytics)|machine learning|ml|ai|artificial intelligence|full[- ]?stack|front[- ]?end|back[- ]?end|web dev|mobile dev|android|ios|qa|quality assurance|tester|testing|automation|service desk|help ?desk|desktop support|application support|technical support|support analyst|support technician|database|dba|sql|linux|unix|infrastructure|platform|ict|technology|tech|computer|programmer|coding|digital|scrum|agile|product (?:manager|owner|analyst)|business analyst|erp|sap|salesforce|servicenow|sharepoint|power bi|tableau|ux|ui|firmware|embedded|robotics|hardware|telecommunications)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern TECH_SUBC = Pattern.compile(
+            "\\b(developers|programmers|engineering - software|help desk|it support|networks|systems administration|security|testing|quality assurance|database|business/systems analysts|web development|cloud|devops|data warehousing|architects|telecommunications|information & communication technology)\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -84,13 +96,17 @@ public final class TriageEngine {
         String workType = safe(entry.workType());
         String rawMeta = safe(entry.rawMeta());
 
-        String sector = "Tech";
+        String subc = (jdInfo != null && jdInfo.subclassification() != null) ? jdInfo.subclassification() : "";
+        String sector = "Other";
         if (RETAIL_PRIMARY.matcher(role).find() && !RETAIL_EXCLUDE.matcher(role).find()) {
             sector = "Retail";
         } else if (ADMIN_PRIMARY.matcher(role).find() && !ADMIN_EXCLUDE.matcher(role).find()) {
             sector = "Office Admin";
         } else if (RETAIL_SALES_FALLBACK.matcher(role).find()) {
             sector = "Retail";
+        } else if (!NON_TECH_DOMAIN.matcher(role).find()
+                && (TECH_ROLE.matcher(role).find() || (!subc.isEmpty() && TECH_SUBC.matcher(subc).find()))) {
+            sector = "Tech";
         }
 
         LocationScore loc = LocationScorer.score(entry.location(), role, jdInfo, effectiveProfile);
@@ -111,7 +127,7 @@ public final class TriageEngine {
         boolean isGraduateOrJunior = GRAD_OR_JUNIOR.matcher(role).find();
 
         String resumeTrack = "Tech";
-        if ("Retail".equals(sector) || "Office Admin".equals(sector)) {
+        if ("Retail".equals(sector) || "Office Admin".equals(sector) || "Other".equals(sector)) {
             resumeTrack = "Retail & Admin";
         } else if (isSupportRole && !IT_SUPPORT_TRACK_EXCLUDE.matcher(role).find()) {
             resumeTrack = "IT Support";
@@ -173,6 +189,8 @@ public final class TriageEngine {
             noteParts.add(effectiveProfile.fit().summaryNotes().retail());
         } else if ("Office Admin".equals(sector)) {
             noteParts.add(effectiveProfile.fit().summaryNotes().officeAdmin());
+        } else if ("Other".equals(sector)) {
+            noteParts.add("Outside target sectors (Tech / Office Admin / Retail)");
         } else if ("IT Support".equals(resumeTrack)) {
             noteParts.add(effectiveProfile.fit().summaryNotes().itSupport());
         } else {
@@ -324,6 +342,7 @@ public final class TriageEngine {
         int techCount = 0;
         int officeAdminCount = 0;
         int retailCount = 0;
+        int otherCount = 0;
         int hillsCount = 0;
         int metroCbdCount = 0;
         int urgentCount = 0;
@@ -336,6 +355,7 @@ public final class TriageEngine {
                 case "Tech" -> techCount++;
                 case "Office Admin" -> officeAdminCount++;
                 case "Retail" -> retailCount++;
+                case "Other" -> otherCount++;
                 default -> {}
             }
             if (job.hills()) hillsCount++;
@@ -349,6 +369,7 @@ public final class TriageEngine {
                 techCount,
                 officeAdminCount,
                 retailCount,
+                otherCount,
                 hillsCount,
                 metroCbdCount,
                 urgentCount

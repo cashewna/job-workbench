@@ -136,7 +136,8 @@ public final class FitScorer {
         boolean isGraduateOrJunior = GRAD_OR_JUNIOR.matcher(fullText).find();
         boolean isExplicitlyRescuedEntry = RESCUED_ENTRY.matcher(fullText).find();
 
-        if ("Tech".equals(sector) && (NON_TECH_SUBC.matcher(subc).find() || NON_TECH_GRAD_ROLE.matcher(role).find())) {
+        if (("Tech".equals(sector) || "Other".equals(sector))
+                && (NON_TECH_SUBC.matcher(subc).find() || NON_TECH_GRAD_ROLE.matcher(role).find())) {
             return new FitScore(2.5, "Non-software/support graduate or sales/events stream", false);
         }
         if (GIG_BUILD_IT.matcher(jdText).find() || GIG_QA_RATER.matcher(role).find() || GIG_HOURLY.matcher(compText).find()) {
@@ -163,6 +164,9 @@ public final class FitScorer {
             if (ADMIN_POS.matcher(fullText).find()) fitScore += 0.2;
             if (ADMIN_MED.matcher(fullText).find()) fitScore -= 0.4;
             if (ADMIN_SPEC.matcher(role).find()) fitScore -= 0.5;
+        } else if ("Other".equals(sector)) {
+            fitScore = 2.2;
+            reason = "Outside target sectors (Tech / Office Admin / Retail)";
         } else {
             if (isExplicitlyRescuedEntry) {
                 fitScore = 4.7;

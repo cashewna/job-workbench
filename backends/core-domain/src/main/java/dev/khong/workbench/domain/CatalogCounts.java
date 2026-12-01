@@ -7,6 +7,7 @@ public record CatalogCounts(
         int tech,
         int officeAdmin,
         int retail,
+        int other,
         int hills,
         int metroCbd,
         int urgent

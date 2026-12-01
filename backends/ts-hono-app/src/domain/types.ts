@@ -1,4 +1,4 @@
-export type Sector = 'Tech' | 'Office Admin' | 'Retail';
+export type Sector = 'Tech' | 'Office Admin' | 'Retail' | 'Other';
 export type TriageStatus = 'Todo' | 'Saved' | 'Skip';
 export type ResumeTrack = 'Tech' | 'IT Support' | 'Retail & Admin';
 export type ClMode = 'agy' | 'quick';
@@ -127,6 +127,7 @@ export interface CatalogCounts {
   tech: number;
   officeAdmin: number;
   retail: number;
+  other: number;
   hills: number;
   metroCbd: number;
   urgent: number;

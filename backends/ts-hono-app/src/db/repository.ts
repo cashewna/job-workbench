@@ -207,6 +207,7 @@ export class WorkbenchRepository {
       tech: 0,
       officeAdmin: 0,
       retail: 0,
+      other: 0,
       hills: 0,
       metroCbd: 0,
       urgent: 0,
@@ -282,6 +283,7 @@ export class WorkbenchRepository {
       if (rec.sector === 'Tech') counts.tech += 1;
       else if (rec.sector === 'Office Admin') counts.officeAdmin += 1;
       else if (rec.sector === 'Retail') counts.retail += 1;
+      else if (rec.sector === 'Other') counts.other += 1;
       if (rec.hills) counts.hills += 1;
       if (rec.metroCbd) counts.metroCbd += 1;
       if (rec.urgent) counts.urgent += 1;

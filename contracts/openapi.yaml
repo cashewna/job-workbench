@@ -659,7 +659,7 @@ components:
   schemas:
     Sector:
       type: string
-      enum: [Tech, Office Admin, Retail]
+      enum: [Tech, Office Admin, Retail, Other]
 
     TriageStatus:
       type: string
@@ -819,7 +819,7 @@ components:
 
     CatalogCounts:
       type: object
-      required: [total, fresh, tech, officeAdmin, retail, hills, metroCbd, urgent]
+      required: [total, fresh, tech, officeAdmin, retail, other, hills, metroCbd, urgent]
       properties:
         total:
           type: integer
@@ -830,6 +830,8 @@ components:
         officeAdmin:
           type: integer
         retail:
+          type: integer
+        other:
           type: integer
         hills:
           type: integer
