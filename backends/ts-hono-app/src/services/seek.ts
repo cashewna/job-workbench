@@ -100,14 +100,72 @@ export async function lookupJobMetadata(rawUrl: string, seekBaseUrl: string): Pr
   }
 }
 
+const SEEK_SEARCH_KEYWORDS = [
+  'graduate software engineer',
+  'junior software developer',
+  'software engineer intern',
+  'technology graduate',
+  'IT support',
+  'helpdesk',
+  'technical support',
+  'service desk analyst',
+  'desktop support',
+  'junior devops',
+  'office administrator',
+  'retail assistant',
+] as const;
+
 export async function fetchSeekSearchItems(seekBaseUrl: string, sinceDays: number): Promise<Array<Record<string, unknown>>> {
-  const url = `${seekBaseUrl}?siteKey=AU-Main&where=Sydney+NSW&daterange=${sinceDays}&page=1&pageSize=22`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) {
-    throw new Error(`SEEK search returned HTTP ${res.status}`);
+  const settled = await Promise.allSettled(
+    SEEK_SEARCH_KEYWORDS.map(async (keyword) => {
+      const target = new URL(seekBaseUrl);
+      target.searchParams.set('siteKey', 'AU-Main');
+      target.searchParams.set('where', 'Sydney NSW');
+      target.searchParams.set('keywords', keyword);
+      target.searchParams.set('daterange', String(sinceDays));
+      target.searchParams.set('page', '1');
+      target.searchParams.set('pageSize', '50');
+
+      const res = await fetch(target.toString(), { signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) {
+        throw new Error(`SEEK search returned HTTP ${res.status}`);
+      }
+      const body = (await res.json()) as { data?: Array<Record<string, unknown>> };
+      return Array.isArray(body.data) ? body.data : [];
+    }),
+  );
+
+  const merged: Array<Record<string, unknown>> = [];
+  const seenIds = new Set<string>();
+  let successCount = 0;
+  let firstError: unknown = null;
+  let timeoutError: unknown = null;
+
+  for (const result of settled) {
+    if (result.status === 'rejected') {
+      if (!firstError) firstError = result.reason;
+      if (!timeoutError && result.reason instanceof DOMException && result.reason.name === 'TimeoutError') {
+        timeoutError = result.reason;
+      }
+      continue;
+    }
+    successCount += 1;
+    for (const item of result.value) {
+      const rawId = item?.id;
+      const idKey = rawId !== undefined && rawId !== null ? String(rawId).trim() : '';
+      if (idKey !== '') {
+        if (seenIds.has(idKey)) continue;
+        seenIds.add(idKey);
+      }
+      merged.push(item);
+    }
   }
-  const body = (await res.json()) as { data?: Array<Record<string, unknown>> };
-  return Array.isArray(body.data) ? body.data : [];
+
+  if (successCount === 0) {
+    throw timeoutError ?? firstError ?? new Error('SEEK search failed');
+  }
+
+  return merged;
 }
 
 function emptyLookup(

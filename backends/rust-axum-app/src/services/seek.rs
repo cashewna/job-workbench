@@ -220,20 +220,22 @@ pub async fn lookup_job_metadata(
     }
 }
 
-pub async fn fetch_seek_search_items(
-    client: &Client,
-    seek_base_url: &str,
-    since_days: i64,
-) -> Result<Vec<Value>, ScrapeFetchError> {
-    let mut url = Url::parse(seek_base_url)
-        .map_err(|e| ScrapeFetchError::Other(format!("Invalid seekBaseUrl: {e}")))?;
-    url.query_pairs_mut()
-        .append_pair("siteKey", "AU-Main")
-        .append_pair("where", "Sydney NSW")
-        .append_pair("daterange", &since_days.to_string())
-        .append_pair("page", "1")
-        .append_pair("pageSize", "22");
+const SEEK_SEARCH_KEYWORDS: &[&str] = &[
+    "graduate software engineer",
+    "junior software developer",
+    "software engineer intern",
+    "technology graduate",
+    "IT support",
+    "helpdesk",
+    "technical support",
+    "service desk analyst",
+    "desktop support",
+    "junior devops",
+    "office administrator",
+    "retail assistant",
+];
 
+async fn fetch_single_seek_query(client: &Client, url: Url) -> Result<Vec<Value>, ScrapeFetchError> {
     let res = client
         .get(url)
         .timeout(Duration::from_secs(20))
@@ -263,4 +265,89 @@ pub async fn fetch_seek_search_items(
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default())
+}
+
+pub async fn fetch_seek_search_items(
+    client: &Client,
+    seek_base_url: &str,
+    since_days: i64,
+) -> Result<Vec<Value>, ScrapeFetchError> {
+    let mut join_set = tokio::task::JoinSet::new();
+    for (idx, kw) in SEEK_SEARCH_KEYWORDS.iter().enumerate() {
+        let mut url = Url::parse(seek_base_url)
+            .map_err(|e| ScrapeFetchError::Other(format!("Invalid seekBaseUrl: {e}")))?;
+        url.query_pairs_mut()
+            .append_pair("siteKey", "AU-Main")
+            .append_pair("where", "Sydney NSW")
+            .append_pair("keywords", kw)
+            .append_pair("daterange", &since_days.to_string())
+            .append_pair("page", "1")
+            .append_pair("pageSize", "50");
+        let client_clone = client.clone();
+        join_set.spawn(async move {
+            let res = fetch_single_seek_query(&client_clone, url).await;
+            (idx, res)
+        });
+    }
+
+    let mut ordered: Vec<(usize, Result<Vec<Value>, ScrapeFetchError>)> =
+        Vec::with_capacity(SEEK_SEARCH_KEYWORDS.len());
+    while let Some(joined) = join_set.join_next().await {
+        match joined {
+            Ok(pair) => ordered.push(pair),
+            Err(e) => ordered.push((
+                usize::MAX,
+                Err(ScrapeFetchError::Other(format!("SEEK task failed: {e}"))),
+            )),
+        }
+    }
+    ordered.sort_by_key(|(idx, _)| *idx);
+
+    let mut merged = Vec::new();
+    let mut seen_ids = std::collections::HashSet::new();
+    let mut success_count = 0usize;
+    let mut first_err: Option<ScrapeFetchError> = None;
+    let mut timeout_err: Option<ScrapeFetchError> = None;
+
+    for (_, res) in ordered {
+        match res {
+            Ok(items) => {
+                success_count += 1;
+                for item in items {
+                    let id_key = match item.get("id") {
+                        Some(Value::String(s)) => s.trim().to_string(),
+                        Some(Value::Number(n)) => n.to_string(),
+                        _ => String::new(),
+                    };
+                    if !id_key.is_empty() && !seen_ids.insert(id_key) {
+                        continue;
+                    }
+                    merged.push(item);
+                }
+            }
+            Err(e) => match e {
+                ScrapeFetchError::Timeout(msg) => {
+                    if timeout_err.is_none() {
+                        timeout_err = Some(ScrapeFetchError::Timeout(msg.clone()));
+                    }
+                    if first_err.is_none() {
+                        first_err = Some(ScrapeFetchError::Timeout(msg));
+                    }
+                }
+                other => {
+                    if first_err.is_none() {
+                        first_err = Some(other);
+                    }
+                }
+            },
+        }
+    }
+
+    if success_count == 0 {
+        return Err(timeout_err
+            .or(first_err)
+            .unwrap_or_else(|| ScrapeFetchError::Other("SEEK search failed".to_string())));
+    }
+
+    Ok(merged)
 }
