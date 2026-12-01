@@ -12,13 +12,15 @@
   "scripts": {
     "generate:api": "npm --workspace=@job-workbench/api-client run generate",
     "typecheck:packages": "npm --workspace=@job-workbench/api-client run typecheck && npm --workspace=@job-workbench/quick-apply run typecheck",
+    "typecheck:scripts": "tsc -p tsconfig.scripts.json --noEmit",
     "test:packages": "npm --workspace=@job-workbench/api-client test && npm --workspace=@job-workbench/quick-apply test",
     "build:frontends": "npm --workspace=@job-workbench/react-app run build && npm --workspace=@job-workbench/solid-app run build && npm --workspace=@job-workbench/angular-app run build",
-    "bench:backends": "node benchmarks/run-backends.mjs",
-    "bench:frontends": "node benchmarks/run-frontends.mjs",
-    "bench:report": "node benchmarks/generate-report.mjs"
+    "bench:backends": "bun benchmarks/run-backends.ts",
+    "bench:frontends": "bun benchmarks/run-frontends.ts",
+    "bench:report": "bun benchmarks/generate-report.ts"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "typescript": "~6.0.3"
   }
 }

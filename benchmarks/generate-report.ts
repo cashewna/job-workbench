@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Generate benchmarks/results/BENCHMARK_REPORT.md and direction-labeled SVG charts
  * directly from measured JSON summaries:
@@ -13,13 +13,119 @@ import {
   renderFacetedPanelsSvg,
   renderGroupedComparisonSvg,
   renderHorizontalBarChartSvg,
-} from './svg-charts.mjs';
+} from './svg-charts.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..');
 
-function parseArgs(argv) {
-  const opts = {
+interface ReportCliOptions {
+  backendsPath: string;
+  frontendsPath: string;
+  outPath: string;
+  chartsDir: string;
+}
+
+interface StatSummary {
+  count?: number;
+  min?: number | null;
+  median?: number | null;
+  mean?: number | null;
+  max?: number | null;
+}
+
+interface ArtifactMetrics {
+  kind: string;
+  totalMiB: number;
+  primaryMiB?: number;
+}
+
+interface ScenarioMetrics {
+  rps?: number | null;
+  requests?: number | null;
+  errorRatePct?: number | null;
+  avgMs?: number | null;
+  p50Ms?: number | null;
+  p95Ms?: number | null;
+  p99Ms?: number | null;
+  maxMs?: number | null;
+}
+
+interface DatasetBenchResult {
+  memoryMiB?: {
+    postLoadRssMiB?: number | null;
+    peakRssMiB?: number | null;
+  };
+  scenarios?: Record<string, ScenarioMetrics>;
+}
+
+interface BackendBenchResult {
+  target: string;
+  artifact?: ArtifactMetrics;
+  coldStartMs?: StatSummary;
+  idleRssMiB?: StatSummary;
+  datasets?: Record<string, DatasetBenchResult>;
+}
+
+interface BackendSummaryFile {
+  environment?: {
+    capturedAt?: string;
+    os?: string;
+    kernel?: string;
+    cpuModel?: string;
+    logicalCores?: number;
+    totalRamGiB?: number;
+    tools?: Record<string, string | null>;
+  };
+  config?: {
+    targets?: string[];
+    sizes?: number[];
+    coldRuns?: number;
+    k6Duration?: string;
+  };
+  backends: Record<string, BackendBenchResult>;
+}
+
+interface BundleGroupSize {
+  rawKiB: number;
+  gzipKiB: number;
+}
+
+interface FrontendBenchResult {
+  frontend: string;
+  bundle?: {
+    byKind: {
+      js: BundleGroupSize;
+      css: BundleGroupSize;
+      html: BundleGroupSize;
+    };
+    totalRawKiB: number;
+    totalGzipKiB: number;
+    totalGzipBytes: number;
+  };
+  runtime?: {
+    fcpMs?: StatSummary;
+    domContentLoadedMs?: StatSummary;
+    catalogMountMs?: StatSummary;
+    filterUpdateMs?: StatSummary;
+    resetFiltersMs?: StatSummary;
+    jsHeapUsedMiB?: StatSummary;
+    domNodes?: StatSummary;
+    scriptDurationMs?: StatSummary;
+  };
+}
+
+interface FrontendSummaryFile {
+  capturedAt?: string;
+  config?: {
+    frontends?: string[];
+    runs?: number;
+    chromiumVersion?: string;
+  };
+  frontends: Record<string, FrontendBenchResult>;
+}
+
+function parseArgs(argv: string[]): ReportCliOptions {
+  const opts: ReportCliOptions = {
     backendsPath: join(__dirname, 'results/backends-summary.json'),
     frontendsPath: join(__dirname, 'results/frontends-summary.json'),
     outPath: join(__dirname, 'results/BENCHMARK_REPORT.md'),
@@ -38,7 +144,7 @@ function parseArgs(argv) {
   return opts;
 }
 
-const BACKEND_CHART_LABELS = {
+const BACKEND_CHART_LABELS: Record<string, string> = {
   'node-hono': 'Node 26 + Hono',
   'bun-hono': 'Bun 1.4 + Hono',
   'spring-boot-jvm': 'Spring Boot (JVM)',
@@ -48,13 +154,13 @@ const BACKEND_CHART_LABELS = {
   'rust-axum': 'Rust (Axum)',
 };
 
-const FRONTEND_CHART_LABELS = {
+const FRONTEND_CHART_LABELS: Record<string, string> = {
   react: 'React 19.3',
   solid: 'SolidJS 2.0',
   angular: 'Angular 22.3',
 };
 
-const BACKEND_LABELS = {
+const BACKEND_LABELS: Record<string, string> = {
   'node-hono': 'Node 26 + Hono (`node:sqlite`)',
   'bun-hono': 'Bun 1.4 + Hono (`bun:sqlite`)',
   'spring-boot-jvm': 'Spring Boot 4.2.0 (OpenJDK 27 JVM)',
@@ -64,23 +170,23 @@ const BACKEND_LABELS = {
   'rust-axum': 'Rust (Axum + rusqlite)',
 };
 
-const FRONTEND_LABELS = {
+const FRONTEND_LABELS: Record<string, string> = {
   react: 'React 19.3.1 (Vite 8.4)',
   solid: 'SolidJS 2.0.4 (Vite 8.4)',
   angular: 'Angular 22.3 (Zoneless Signals)',
 };
 
-function fmtNum(v, decimals = 2, suffix = '') {
+function fmtNum(v: number | null | undefined, decimals = 2, suffix = ''): string {
   if (v === null || v === undefined || !Number.isFinite(Number(v))) return 'n/a';
   return `${Number(v).toFixed(decimals)}${suffix}`;
 }
 
-function fmtInt(v) {
+function fmtInt(v: number | null | undefined): string {
   if (v === null || v === undefined || !Number.isFinite(Number(v))) return 'n/a';
   return Math.round(Number(v)).toLocaleString('en-US');
 }
 
-function artifactCell(art) {
+function artifactCell(art?: ArtifactMetrics): string {
   if (!art) return 'n/a';
   if (art.kind === 'ts-source+deps') {
     return `${fmtNum(art.primaryMiB)} MiB src (${fmtNum(art.totalMiB)} MiB w/ deps)`;
@@ -88,17 +194,29 @@ function artifactCell(art) {
   return `${fmtNum(art.totalMiB)} MiB (${art.kind})`;
 }
 
-function pickBest(entries, getter, mode = 'min') {
-  const valid = entries.filter((e) => Number.isFinite(getter(e)));
+function pickBest<T>(
+  entries: T[],
+  getter: (entry: T) => number | null | undefined,
+  mode: 'min' | 'max' = 'min',
+): T | null {
+  const valid = entries.filter((e) => {
+    const val = getter(e);
+    return val !== null && val !== undefined && Number.isFinite(val);
+  });
   if (valid.length === 0) return null;
   return valid.reduce((best, cur) => {
-    const bv = getter(best);
-    const cv = getter(cur);
+    const bv = getter(best) as number;
+    const cv = getter(cur) as number;
     return mode === 'min' ? (cv < bv ? cur : best) : (cv > bv ? cur : best);
   });
 }
 
-function renderScenarioTable(backends, targets, sizeKey, scenarioKey) {
+function renderScenarioTable(
+  backends: Record<string, BackendBenchResult>,
+  targets: string[],
+  sizeKey: string,
+  scenarioKey: string,
+): string {
   const rows = [
     '| Target | RPS | Requests | Err % | Avg (ms) | p50 (ms) | p95 (ms) | p99 (ms) | Max (ms) |',
     '|---|---:|---:|---:|---:|---:|---:|---:|---:|',
@@ -117,11 +235,13 @@ function renderScenarioTable(backends, targets, sizeKey, scenarioKey) {
   return rows.join('\n');
 }
 
-function generateCharts(beData, feData, chartsDir) {
+function generateCharts(beData: BackendSummaryFile, feData: FrontendSummaryFile, chartsDir: string): void {
   mkdirSync(chartsDir, { recursive: true });
   const targets = beData.config?.targets || Object.keys(beData.backends || {});
   const feKeys = feData.config?.frontends || Object.keys(feData.frontends || {});
-  const sizeKey = (beData.config?.sizes || [500, 2000]).map(String).includes('2000') ? '2000' : String((beData.config?.sizes || [500])[0]);
+  const sizeKey = (beData.config?.sizes || [500, 2000]).map(String).includes('2000')
+    ? '2000'
+    : String((beData.config?.sizes || [500])[0]);
 
   const sortedByColdStart = [...targets].sort(
     (a, b) => (beData.backends[a]?.coldStartMs?.median ?? 1e9) - (beData.backends[b]?.coldStartMs?.median ?? 1e9),
@@ -142,9 +262,6 @@ function generateCharts(beData, feData, chartsDir) {
     }),
   );
 
-  const sortedByIdle = [...targets].sort(
-    (a, b) => (beData.backends[a]?.idleRssMiB?.median ?? 1e9) - (beData.backends[b]?.idleRssMiB?.median ?? 1e9),
-  );
   writeFileSync(
     join(chartsDir, 'backend-memory-rss.svg'),
     renderGroupedComparisonSvg({
@@ -166,7 +283,7 @@ function generateCharts(beData, feData, chartsDir) {
     }),
   );
 
-  const byScenarioRps = (scenario) =>
+  const byScenarioRps = (scenario: string) =>
     [...targets]
       .sort(
         (a, b) =>
@@ -193,7 +310,7 @@ function generateCharts(beData, feData, chartsDir) {
     }),
   );
 
-  const byScenarioP95 = (scenario) =>
+  const byScenarioP95 = (scenario: string) =>
     [...targets]
       .sort(
         (a, b) =>
@@ -264,11 +381,9 @@ function generateCharts(beData, feData, chartsDir) {
       })),
     }),
   );
-
-  void sortedByIdle;
 }
 
-function buildReport(beData, feData) {
+function buildReport(beData: BackendSummaryFile, feData: FrontendSummaryFile): string {
   const env = beData.environment || {};
   const tools = env.tools || {};
   const targets = beData.config?.targets || Object.keys(beData.backends || {});
@@ -278,7 +393,7 @@ function buildReport(beData, feData) {
   const beList = targets.map((t) => beData.backends[t]).filter(Boolean);
   const feList = feKeys.map((f) => feData.frontends[f]).filter(Boolean);
 
-  const lines = [];
+  const lines: string[] = [];
   lines.push('# job-workbench Multi-Stack Benchmark Report');
   lines.push('');
   lines.push(
@@ -286,7 +401,6 @@ function buildReport(beData, feData) {
   );
   lines.push('');
 
-  // 1. Environment
   lines.push('## 1. Test Environment & Pinned Nix Toolchain');
   lines.push('');
   lines.push('| Dimension | Measured Value |');
@@ -302,10 +416,9 @@ function buildReport(beData, feData) {
   lines.push(`| Browser Engine (Headless) | Chromium \`${feData.config?.chromiumVersion || 'n/a'}\` via Playwright |`);
   lines.push('');
 
-  // 2. Methodology
   lines.push('## 2. Methodology & Fairness Controls');
   lines.push('');
-  lines.push(`- **Deterministic Datasets:** Seeded via \`db/seed/generate_dataset.mjs --seed 42 --today 2026-12-01\` at **${sizes.join(' rows and ')} rows** (\`WAL\` mode, \`foreign_keys=ON\`, \`busy_timeout=5000\`). Each backend run receives an isolated temp database copy.`);
+  lines.push(`- **Deterministic Datasets:** Seeded via \`db/seed/generate_dataset.ts --seed 42 --today 2026-12-01\` at **${sizes.join(' rows and ')} rows** (\`WAL\` mode, \`foreign_keys=ON\`, \`busy_timeout=5000\`). Each backend run receives an isolated temp database copy.`);
   lines.push(`- **Cold Start & Idle RSS:** Spawned from scratch **${beData.config?.coldRuns || 5} times** against the 500-row DB; measured wall-clock milliseconds via \`performance.now()\` polling \`GET /health/ready\` every 5 ms until HTTP 200, then immediately sampled \`VmRSS\` from \`/proc/<pid>/status\`.`);
   lines.push(`- **k6 Load Scenarios (\`${beData.config?.k6Duration || '10s'}\` steady window after warmup):** Every process receives a 25-request warmup (\`20 × GET /api/jobs\`, \`5 × POST /api/jobs/score\`) before k6 begins so JVM C2 JIT compiles hot paths.`);
   lines.push('  - `jobsRead` (10 VUs): `GET /api/jobs?sector=Tech&sort=rating&limit=50` (SQLite catalog read + in-app deterministic scoring & sort).');
@@ -315,7 +428,6 @@ function buildReport(beData, feData) {
   lines.push(`- **Frontend Production Benchmarks:** Measured gzipped & raw static assets across built \`dist/\` outputs, followed by **${feData.config?.runs || 5} cold Chromium browser contexts** (1440×900, cache cleared, post-warmup) backed by a single fixed \`node-hono\` 500-row API server. Runtime telemetry combines \`performance.getEntriesByType\`, DOM mutation checks (\`requestAnimationFrame\`), and CDP \`Performance.getMetrics\`.`);
   lines.push('');
 
-  // 3. Backend Startup, Memory & Artifact Size
   lines.push('## 3. Backend Footprint: Startup, RSS Memory & Artifact Size');
   lines.push('');
   lines.push('| Target | Artifact Size | Cold Start Median (Min / Max) | Idle RSS | Post-Load RSS (500 / 2000) | Peak VmHWM (500 / 2000) |');
@@ -335,7 +447,6 @@ function buildReport(beData, feData) {
   lines.push('![Backend Memory Footprint (Lower is better)](./charts/backend-memory-rss.svg)');
   lines.push('');
 
-  // 4. k6 Load Tables
   let sectionNum = 4;
   for (const sizeKey of sizes) {
     lines.push(`## ${sectionNum}. Backend k6 Throughput & Latency (${sizeKey}-Row SQLite Dataset)`);
@@ -361,7 +472,6 @@ function buildReport(beData, feData) {
     sectionNum += 1;
   }
 
-  // 6. Frontend Bundle Sizes
   lines.push(`## ${sectionNum}. Frontend Production Bundle Sizes`);
   lines.push('');
   lines.push('| Frontend | JS Raw / Gzip | CSS Raw / Gzip | HTML Raw / Gzip | Total Raw / Gzip |');
@@ -370,6 +480,7 @@ function buildReport(beData, feData) {
     const fe = feData.frontends[f];
     if (!fe) continue;
     const b = fe.bundle;
+    if (!b) continue;
     lines.push(
       `| ${FRONTEND_LABELS[f] || f} | ${fmtNum(b.byKind.js.rawKiB)} / **${fmtNum(b.byKind.js.gzipKiB)} KiB** | ${fmtNum(b.byKind.css.rawKiB)} / ${fmtNum(b.byKind.css.gzipKiB)} KiB | ${fmtNum(b.byKind.html.rawKiB)} / ${fmtNum(b.byKind.html.gzipKiB)} KiB | ${fmtNum(b.totalRawKiB)} / **${fmtNum(b.totalGzipKiB)} KiB** |`,
     );
@@ -379,7 +490,6 @@ function buildReport(beData, feData) {
   lines.push('');
   sectionNum += 1;
 
-  // 7. Frontend Chromium Runtime Metrics
   lines.push(`## ${sectionNum}. Frontend Chromium Headless Runtime Metrics (500-Row Catalog, ${feData.config?.runs || 5} Runs)`);
   lines.push('');
   lines.push('| Frontend | FCP Median | DOMContentLoaded | Catalog Mount (50 Cards) | Filter Update | Reset Filters | JS Heap Used | DOM Nodes | Script Time |');
@@ -388,6 +498,7 @@ function buildReport(beData, feData) {
     const fe = feData.frontends[f];
     if (!fe) continue;
     const r = fe.runtime;
+    if (!r) continue;
     lines.push(
       `| ${FRONTEND_LABELS[f] || f} | **${fmtNum(r.fcpMs?.median, 1)} ms** | ${fmtNum(r.domContentLoadedMs?.median, 1)} ms | **${fmtNum(r.catalogMountMs?.median, 1)} ms** | ${fmtNum(r.filterUpdateMs?.median, 1)} ms | ${fmtNum(r.resetFiltersMs?.median, 1)} ms | **${fmtNum(r.jsHeapUsedMiB?.median, 2)} MiB** | ${fmtInt(r.domNodes?.median)} | ${fmtNum(r.scriptDurationMs?.median, 2)} ms |`,
     );
@@ -397,7 +508,6 @@ function buildReport(beData, feData) {
   lines.push('');
   sectionNum += 1;
 
-  // 8. Takeaways derived strictly from measured results
   lines.push(`## ${sectionNum}. Measured Architectural Takeaways`);
   lines.push('');
   const fastestCold = pickBest(beList, (b) => b.coldStartMs?.median, 'min');
@@ -410,33 +520,32 @@ function buildReport(beData, feData) {
   const fastestMount = pickBest(feList, (f) => f.runtime?.catalogMountMs?.median, 'min');
 
   if (fastestCold) {
-    lines.push(`- **Cold Start:** \`${fastestCold.target}\` achieved the fastest median time-to-ready at **${fmtNum(fastestCold.coldStartMs.median, 1)} ms** (${fmtNum(fastestCold.idleRssMiB.median, 1)} MiB idle RSS).`);
+    lines.push(`- **Cold Start:** \`${fastestCold.target}\` achieved the fastest median time-to-ready at **${fmtNum(fastestCold.coldStartMs?.median, 1)} ms** (${fmtNum(fastestCold.idleRssMiB?.median, 1)} MiB idle RSS).`);
   }
   if (lowestIdleRss) {
-    lines.push(`- **Memory Footprint:** \`${lowestIdleRss.target}\` started with the lowest idle RSS at **${fmtNum(lowestIdleRss.idleRssMiB.median, 1)} MiB** (post-2000-row load: **${fmtNum(lowestIdleRss.datasets?.['2000']?.memoryMiB?.postLoadRssMiB, 1)} MiB**).`);
+    lines.push(`- **Memory Footprint:** \`${lowestIdleRss.target}\` started with the lowest idle RSS at **${fmtNum(lowestIdleRss.idleRssMiB?.median, 1)} MiB** (post-2000-row load: **${fmtNum(lowestIdleRss.datasets?.['2000']?.memoryMiB?.postLoadRssMiB, 1)} MiB**).`);
   }
   if (bestRead2000) {
-    const s = bestRead2000.datasets['2000'].scenarios.jobsRead;
-    lines.push(`- **2,000-Row Catalog Read Throughput:** \`${bestRead2000.target}\` led \`GET /api/jobs\` at **${fmtNum(s.rps, 1)} req/s** (p95 **${fmtNum(s.p95Ms, 2)} ms**, ${fmtNum(s.errorRatePct, 2)}% errors).`);
+    const s = bestRead2000.datasets?.['2000']?.scenarios?.jobsRead;
+    lines.push(`- **2,000-Row Catalog Read Throughput:** \`${bestRead2000.target}\` led \`GET /api/jobs\` at **${fmtNum(s?.rps, 1)} req/s** (p95 **${fmtNum(s?.p95Ms, 2)} ms**, ${fmtNum(s?.errorRatePct, 2)}% errors).`);
   }
   if (bestScore2000) {
-    const s = bestScore2000.datasets['2000'].scenarios.scoreCpu;
-    lines.push(`- **100-Job Pure CPU Scoring (\`POST /api/jobs/score\`):** \`${bestScore2000.target}\` led at **${fmtNum(s.rps, 1)} req/s** (p95 **${fmtNum(s.p95Ms, 2)} ms**).`);
+    const s = bestScore2000.datasets?.['2000']?.scenarios?.scoreCpu;
+    lines.push(`- **100-Job Pure CPU Scoring (\`POST /api/jobs/score\`):** \`${bestScore2000.target}\` led at **${fmtNum(s?.rps, 1)} req/s** (p95 **${fmtNum(s?.p95Ms, 2)} ms**).`);
   }
   if (bestWrite2000) {
-    const s = bestWrite2000.datasets['2000'].scenarios.triageWrite;
-    lines.push(`- **SQLite Write Throughput (\`PATCH /api/jobs/{id}/triage\`):** \`${bestWrite2000.target}\` led at **${fmtNum(s.rps, 1)} req/s** (p95 **${fmtNum(s.p95Ms, 2)} ms**, ${fmtNum(s.errorRatePct, 2)}% errors).`);
+    const s = bestWrite2000.datasets?.['2000']?.scenarios?.triageWrite;
+    lines.push(`- **SQLite Write Throughput (\`PATCH /api/jobs/{id}/triage\`):** \`${bestWrite2000.target}\` led at **${fmtNum(s?.rps, 1)} req/s** (p95 **${fmtNum(s?.p95Ms, 2)} ms**, ${fmtNum(s?.errorRatePct, 2)}% errors).`);
   }
   if (smallestBundle) {
-    lines.push(`- **Frontend Transfer Size:** \`${smallestBundle.frontend}\` shipped the smallest gzipped bundle at **${fmtNum(smallestBundle.bundle.totalGzipKiB, 2)} KiB** (${fmtNum(smallestBundle.bundle.byKind.js.gzipKiB, 2)} KiB JS gzip).`);
+    lines.push(`- **Frontend Transfer Size:** \`${smallestBundle.frontend}\` shipped the smallest gzipped bundle at **${fmtNum(smallestBundle.bundle?.totalGzipKiB, 2)} KiB** (${fmtNum(smallestBundle.bundle?.byKind.js.gzipKiB, 2)} KiB JS gzip).`);
   }
   if (fastestMount && lowestHeap) {
-    lines.push(`- **Frontend Runtime Efficiency:** \`${fastestMount.frontend}\` had the fastest median 50-card catalog mount (**${fmtNum(fastestMount.runtime.catalogMountMs.median, 1)} ms**), and \`${lowestHeap.frontend}\` recorded the lowest median Chromium JS heap (**${fmtNum(lowestHeap.runtime.jsHeapUsedMiB.median, 2)} MiB**).`);
+    lines.push(`- **Frontend Runtime Efficiency:** \`${fastestMount.frontend}\` had the fastest median 50-card catalog mount (**${fmtNum(fastestMount.runtime?.catalogMountMs?.median, 1)} ms**), and \`${lowestHeap.frontend}\` recorded the lowest median Chromium JS heap (**${fmtNum(lowestHeap.runtime?.jsHeapUsedMiB?.median, 2)} MiB**).`);
   }
   lines.push('');
   sectionNum += 1;
 
-  // 9. Stack decision summary grounded strictly in measured results
   lines.push(`## ${sectionNum}. Which Stack Should You Choose?`);
   lines.push('');
   const rust = beData.backends['rust-axum'];
@@ -481,13 +590,14 @@ function buildReport(beData, feData) {
       ? `, faster & ~${Math.round((1 - qNat.idleRssMiB.median / sbNat.idleRssMiB.median) * 100)}% leaner idle RSS than \`spring-boot-native\``
       : '';
     lines.push(
-      `| **Java Enterprise Ecosystem: Scale-to-Zero vs Steady Throughput** | **Quarkus 4 (Native vs JVM)** | **GraalVM Native** wins on startup/RAM (**${fmtNum(qNat.coldStartMs?.median, 1)} ms** cold start, **${fmtNum(qNat.idleRssMiB?.median, 1)} MiB** RSS${rssSavePct}), while **OpenJDK 27 C2 JIT** delivers ~${qjRead && qnRead ? fmtNum(qjRead.rps / qnRead.rps, 1) : '2'}x higher peak catalog read RPS (**${fmtNum(qjRead?.rps, 1)} rps** vs **${fmtNum(qnRead?.rps, 1)} rps**) when long-running memory (~${fmtNum(qJvm.datasets?.['2000']?.memoryMiB?.postLoadRssMiB, 0)} MiB) is acceptable. |`,
+      `| **Java Enterprise Ecosystem: Scale-to-Zero vs Steady Throughput** | **Quarkus 4 (Native vs JVM)** | **GraalVM Native** wins on startup/RAM (**${fmtNum(qNat.coldStartMs?.median, 1)} ms** cold start, **${fmtNum(qNat.idleRssMiB?.median, 1)} MiB** RSS${rssSavePct}), while **OpenJDK 27 C2 JIT** delivers ~${qjRead?.rps && qnRead?.rps ? fmtNum(qjRead.rps / qnRead.rps, 1) : '2'}x higher peak catalog read RPS (**${fmtNum(qjRead?.rps, 1)} rps** vs **${fmtNum(qnRead?.rps, 1)} rps**) when long-running memory (~${fmtNum(qJvm.datasets?.['2000']?.memoryMiB?.postLoadRssMiB, 0)} MiB) is acceptable. |`,
     );
   }
   if (sbJvm && sbNat) {
     const sjRead = sbJvm.datasets?.['2000']?.scenarios?.jobsRead;
+    const startupRatio = (sbJvm.coldStartMs?.median ?? 0) / Math.max(1, sbNat.coldStartMs?.median ?? 1);
     lines.push(
-      `| **Spring Ecosystem Standard / Flyway + JdbcClient** | **Spring Boot 4.2 (JVM / Native)** | Industry-standard Spring MVC + \`JdbcClient\` + Flyway ergonomics; **JVM** sustains **${fmtNum(sjRead?.rps, 1)} rps** on 2,000-row reads, while **Native** cuts startup **${fmtNum(sbJvm.coldStartMs?.median / Math.max(1, sbNat.coldStartMs?.median), 0)}x** (**${fmtNum(sbNat.coldStartMs?.median, 1)} ms** vs **${fmtNum(sbJvm.coldStartMs?.median, 1)} ms**) at the cost of lower peak JIT throughput. |`,
+      `| **Spring Ecosystem Standard / Flyway + JdbcClient** | **Spring Boot 4.2 (JVM / Native)** | Industry-standard Spring MVC + \`JdbcClient\` + Flyway ergonomics; **JVM** sustains **${fmtNum(sjRead?.rps, 1)} rps** on 2,000-row reads, while **Native** cuts startup **${fmtNum(startupRatio, 0)}x** (**${fmtNum(sbNat.coldStartMs?.median, 1)} ms** vs **${fmtNum(sbJvm.coldStartMs?.median, 1)} ms**) at the cost of lower peak JIT throughput. |`,
     );
   }
   lines.push('');
@@ -514,23 +624,22 @@ function buildReport(beData, feData) {
   lines.push('');
   sectionNum += 1;
 
-  // 10. Reproduction
   lines.push(`## ${sectionNum}. Reproduce This Report`);
   lines.push('');
   lines.push('See [`benchmarks/README.md`](../README.md) for prerequisites and CLI flags, or run end-to-end inside the pinned Nix DevShell:');
   lines.push('');
   lines.push('```bash');
   lines.push('nix develop --command bash -c "\\');
-  lines.push('  node benchmarks/run-backends.mjs && \\');
-  lines.push('  node benchmarks/run-frontends.mjs && \\');
-  lines.push('  node benchmarks/generate-report.mjs"');
+  lines.push('  bun benchmarks/run-backends.ts && \\');
+  lines.push('  bun benchmarks/run-frontends.ts && \\');
+  lines.push('  bun benchmarks/generate-report.ts"');
   lines.push('```');
   lines.push('');
 
   return `${lines.join('\n')}\n`;
 }
 
-function main() {
+function main(): void {
   const opts = parseArgs(process.argv.slice(2));
   if (!existsSync(opts.backendsPath)) {
     throw new Error(`Missing backend benchmark summary: ${opts.backendsPath}`);
@@ -538,8 +647,8 @@ function main() {
   if (!existsSync(opts.frontendsPath)) {
     throw new Error(`Missing frontend benchmark summary: ${opts.frontendsPath}`);
   }
-  const beData = JSON.parse(readFileSync(opts.backendsPath, 'utf8'));
-  const feData = JSON.parse(readFileSync(opts.frontendsPath, 'utf8'));
+  const beData = JSON.parse(readFileSync(opts.backendsPath, 'utf8')) as BackendSummaryFile;
+  const feData = JSON.parse(readFileSync(opts.frontendsPath, 'utf8')) as FrontendSummaryFile;
   generateCharts(beData, feData, opts.chartsDir);
   const markdown = buildReport(beData, feData);
   writeFileSync(opts.outPath, markdown);

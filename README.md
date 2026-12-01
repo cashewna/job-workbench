@@ -63,7 +63,7 @@ The [`flake.nix`](flake.nix) DevShell provides reproducible pinned toolchains: O
 nix develop
 
 # 2. Seed a local deterministic SQLite database
-node db/seed/generate_dataset.mjs --count 100 --seed 42 --today 2026-12-01 --out /tmp/workbench.db
+bun db/seed/generate_dataset.ts --count 100 --seed 42 --today 2026-12-01 --out /tmp/workbench.db
 
 # 3. Start one backend (e.g. Rust Axum or Bun Hono) on port 4325
 WORKBENCH_DB_PATH=/tmp/workbench.db \
@@ -81,16 +81,17 @@ npm --workspace=@job-workbench/solid-app run dev
 ## Verification Matrix
 
 ```bash
-# Shared packages + production frontend builds
+# Shared packages, TypeScript scripts, & production frontend builds
 npm run typecheck:packages
+npm run typecheck:scripts
 npm run test:packages
 npm run build:frontends
 
 # OpenAPI contract + scoring parity across all 7 backend targets
-node tests/contract/run-contract-suite.mjs --all
+bun tests/contract/run-contract-suite.ts --all
 
 # Cross-stack Playwright E2E matrix (all 3 frontends × representative backends)
-node tests/e2e/run-e2e-matrix.mjs --frontends react,solid,angular --backends rust-axum,bun-hono,quarkus-native
+bun tests/e2e/run-e2e-matrix.ts --frontends react,solid,angular --backends rust-axum,bun-hono,quarkus-native
 ```
 
 ---
@@ -101,9 +102,9 @@ Full methodology, hardware specifications, **6 direction-labeled SVG charts**, a
 
 ```bash
 nix develop --command bash -c "\
-  node benchmarks/run-backends.mjs && \
-  node benchmarks/run-frontends.mjs && \
-  node benchmarks/generate-report.mjs"
+  bun benchmarks/run-backends.ts && \
+  bun benchmarks/run-frontends.ts && \
+  bun benchmarks/generate-report.ts"
 ```
 
 ### Key Measured Highlights (Linux x64, Ryzen 7 8845HS, 2,000-row SQLite DB)

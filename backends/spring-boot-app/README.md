@@ -80,7 +80,7 @@ Mapped in [`src/main/resources/application.properties`](src/main/resources/appli
 mvn -f backends/pom.xml -pl core-domain,spring-boot-app test
 
 # Shared OpenAPI contract + scoring-vector parity suite (from repo root)
-node tests/contract/run-contract-suite.mjs --target spring-boot-jvm --target spring-boot-native
+bun tests/contract/run-contract-suite.ts --target spring-boot-jvm --target spring-boot-native
 ```
 
 ---

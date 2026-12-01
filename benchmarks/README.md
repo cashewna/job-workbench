@@ -33,9 +33,9 @@ Run from the repository root (ideally while the machine is otherwise idle so CPU
 
 ```bash
 nix develop --command bash -c "\
-  node benchmarks/run-backends.mjs && \
-  node benchmarks/run-frontends.mjs && \
-  node benchmarks/generate-report.mjs"
+  bun benchmarks/run-backends.ts && \
+  bun benchmarks/run-frontends.ts && \
+  bun benchmarks/generate-report.ts"
 ```
 
 ### Generated Outputs
@@ -54,10 +54,10 @@ nix develop --command bash -c "\
 
 ## Script CLI Options
 
-### `benchmarks/run-backends.mjs`
+### `benchmarks/run-backends.ts`
 
 ```bash
-node benchmarks/run-backends.mjs [--targets csv] [--sizes 500,2000] [--cold-runs 5] [--k6-duration 10s] [--out path]
+bun benchmarks/run-backends.ts [--targets csv] [--sizes 500,2000] [--cold-runs 5] [--k6-duration 10s] [--out path]
 ```
 
 - `--targets`: Comma-separated subset of `node-hono,bun-hono,spring-boot-jvm,spring-boot-native,quarkus-jvm,quarkus-native,rust-axum` (default: all 7)
@@ -66,16 +66,16 @@ node benchmarks/run-backends.mjs [--targets csv] [--sizes 500,2000] [--cold-runs
 - `--k6-duration`: Steady load window per k6 scenario (`jobsRead`, `scoreCpu`, `triageWrite`; default: `10s`)
 - `--out`: Output JSON path (default: `benchmarks/results/backends-summary.json`)
 
-### `benchmarks/run-frontends.mjs`
+### `benchmarks/run-frontends.ts`
 
 ```bash
-node benchmarks/run-frontends.mjs [--frontends react,solid,angular] [--runs 5] [--out path]
+bun benchmarks/run-frontends.ts [--frontends react,solid,angular] [--runs 5] [--out path]
 ```
 
 - `--frontends`: Comma-separated subset of `react,solid,angular` (default: all 3)
 - `--runs`: Cold headless Chromium runs per frontend against a fixed local `node-hono` 500-row API (default: `5`)
 - `--out`: Output JSON path (default: `benchmarks/results/frontends-summary.json`)
 
-### `benchmarks/generate-report.mjs`
+### `benchmarks/generate-report.ts`
 
 Reads `benchmarks/results/backends-summary.json` and `benchmarks/results/frontends-summary.json`, writes all 6 SVGs into `benchmarks/results/charts/`, and regenerates `benchmarks/results/BENCHMARK_REPORT.md` deterministically with zero re-execution.

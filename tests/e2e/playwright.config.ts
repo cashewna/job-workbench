@@ -1,10 +1,10 @@
 import { defineConfig } from '@playwright/test';
 
-const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined;
+const executablePath: string | undefined = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined;
 
 export default defineConfig({
   testDir: '.',
-  testMatch: ['*.spec.mjs'],
+  testMatch: ['*.spec.ts'],
   fullyParallel: false,
   workers: 1,
   retries: 0,

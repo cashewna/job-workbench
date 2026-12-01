@@ -63,7 +63,7 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 
 # Shared OpenAPI contract + scoring-vector parity suite (from repo root)
-node ../../tests/contract/run-contract-suite.mjs --target rust-axum
+bun ../../tests/contract/run-contract-suite.ts --target rust-axum
 ```
 
 ---

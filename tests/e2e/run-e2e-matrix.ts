@@ -1,14 +1,14 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Cross-stack Playwright E2E parity runner across all 3 frontends and selected backend targets.
  *
  * Usage:
- *   node tests/e2e/run-e2e-matrix.mjs
- *   node tests/e2e/run-e2e-matrix.mjs --frontends react,solid,angular --backends node-hono,spring-boot-jvm,quarkus-jvm
- *   node tests/e2e/run-e2e-matrix.mjs --all-backends
+ *   bun tests/e2e/run-e2e-matrix.ts
+ *   bun tests/e2e/run-e2e-matrix.ts --frontends react,solid,angular --backends node-hono,spring-boot-jvm,quarkus-jvm
+ *   bun tests/e2e/run-e2e-matrix.ts --all-backends
  */
 
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -19,19 +19,19 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer } from 'node:http';
-import { createServer as createNetServer } from 'node:net';
+import { createServer, type AddressInfo } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../..');
-const SEED_SCRIPT = join(REPO_ROOT, 'db/seed/generate_dataset.mjs');
+const SEED_SCRIPT = join(REPO_ROOT, 'db/seed/generate_dataset.ts');
 const TODAY_ISO = '2026-12-01';
 
-const ALL_FRONTENDS = ['react', 'solid', 'angular'];
-const DEFAULT_BACKENDS = ['node-hono', 'spring-boot-jvm', 'quarkus-jvm'];
+const ALL_FRONTENDS = ['react', 'solid', 'angular'] as const;
+const DEFAULT_BACKENDS = ['node-hono', 'spring-boot-jvm', 'quarkus-jvm'] as const;
 const ALL_BACKENDS = [
   'node-hono',
   'bun-hono',
@@ -40,9 +40,9 @@ const ALL_BACKENDS = [
   'quarkus-jvm',
   'quarkus-native',
   'rust-axum',
-];
+] as const;
 
-const MIME_TYPES = {
+const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -53,9 +53,28 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
-function parseArgs(argv) {
-  let frontends = [...ALL_FRONTENDS];
-  let backends = [...DEFAULT_BACKENDS];
+interface MatrixOptions {
+  frontends: string[];
+  backends: string[];
+}
+
+interface BackendLaunchSpec {
+  cmd: string;
+  args: string[];
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+}
+
+interface E2eCellResult {
+  frontend: string;
+  backend: string;
+  ok: boolean;
+  error?: string;
+}
+
+function parseArgs(argv: string[]): MatrixOptions {
+  let frontends: string[] = [...ALL_FRONTENDS];
+  let backends: string[] = [...DEFAULT_BACKENDS];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--frontends' && i + 1 < argv.length) {
@@ -65,31 +84,31 @@ function parseArgs(argv) {
     } else if (arg === '--all-backends') {
       backends = [...ALL_BACKENDS];
     } else if (arg === '--help' || arg === '-h') {
-      console.log('Usage: node tests/e2e/run-e2e-matrix.mjs [--frontends react,solid,angular] [--backends ...] [--all-backends]');
+      console.log('Usage: bun tests/e2e/run-e2e-matrix.ts [--frontends react,solid,angular] [--backends ...] [--all-backends]');
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
   for (const f of frontends) {
-    if (!ALL_FRONTENDS.includes(f)) throw new Error(`Unsupported frontend: ${f}`);
+    if (!(ALL_FRONTENDS as readonly string[]).includes(f)) throw new Error(`Unsupported frontend: ${f}`);
   }
   for (const b of backends) {
-    if (!ALL_BACKENDS.includes(b)) throw new Error(`Unsupported backend: ${b}`);
+    if (!(ALL_BACKENDS as readonly string[]).includes(b)) throw new Error(`Unsupported backend: ${b}`);
   }
   return { frontends, backends };
 }
 
-function resolveFrontendDist(name) {
+function resolveFrontendDist(name: string): string {
   if (name === 'react') return join(REPO_ROOT, 'frontends/react-app/dist');
   if (name === 'solid') return join(REPO_ROOT, 'frontends/solid-app/dist');
   if (name === 'angular') return join(REPO_ROOT, 'frontends/angular-app/dist/browser');
   throw new Error(`Unknown frontend: ${name}`);
 }
 
-async function getFreePort() {
+async function getFreePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {
-    const srv = createNetServer();
+    const srv = createServer();
     srv.unref();
     srv.on('error', reject);
     srv.listen(0, '127.0.0.1', () => {
@@ -100,7 +119,7 @@ async function getFreePort() {
   });
 }
 
-function findFirstMatch(dir, predicate) {
+function findFirstMatch(dir: string, predicate: (name: string) => boolean): string | null {
   if (!existsSync(dir)) return null;
   for (const name of readdirSync(dir)) {
     if (predicate(name)) return join(dir, name);
@@ -108,8 +127,14 @@ function findFirstMatch(dir, predicate) {
   return null;
 }
 
-function resolveBackendSpec(target, port, dbPath, dataDir, seekBaseUrl) {
-  const env = {
+function resolveBackendSpec(
+  target: string,
+  port: number,
+  dbPath: string,
+  dataDir: string,
+  seekBaseUrl: string,
+): BackendLaunchSpec {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     WORKBENCH_HOST: '127.0.0.1',
     WORKBENCH_PORT: String(port),
@@ -159,7 +184,7 @@ function resolveBackendSpec(target, port, dbPath, dataDir, seekBaseUrl) {
   }
 }
 
-async function startMockSeekUpstream() {
+async function startMockSeekUpstream(): Promise<{ seekBaseUrl: string; close: () => Promise<void> }> {
   const seekSingleItem = {
     id: 97001122,
     title: 'Graduate Cloud Support Engineer',
@@ -179,7 +204,7 @@ async function startMockSeekUpstream() {
     workArrangements: { displayText: 'Hybrid' },
   };
 
-  const server = createServer((req, res) => {
+  const server = createHttpServer((req, res) => {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
     if (reqUrl.pathname === '/seek/search') {
       const jobId = reqUrl.searchParams.get('jobId');
@@ -195,19 +220,19 @@ async function startMockSeekUpstream() {
     res.end('Not found');
   });
 
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const port = server.address().port;
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const port = (server.address() as AddressInfo).port;
   return {
     seekBaseUrl: `http://127.0.0.1:${port}/seek/search`,
-    close: () => new Promise((r) => server.close(() => r())),
+    close: () => new Promise<void>((r) => server.close(() => r())),
   };
 }
 
-async function startStaticServer(rootDir) {
+async function startStaticServer(rootDir: string): Promise<{ url: string; close: () => Promise<void> }> {
   if (!existsSync(join(rootDir, 'index.html'))) {
     throw new Error(`Frontend dist missing index.html at ${rootDir}. Run npm run build:frontends first.`);
   }
-  const server = createServer((req, res) => {
+  const server = createHttpServer((req, res) => {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
     const rel = reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname.replace(/^\/+/, '');
     const candidate = resolve(rootDir, rel);
@@ -218,15 +243,15 @@ async function startStaticServer(rootDir) {
     res.writeHead(200, { 'content-type': MIME_TYPES[ext] || 'application/octet-stream' });
     res.end(readFileSync(safePath));
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const port = server.address().port;
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const port = (server.address() as AddressInfo).port;
   return {
     url: `http://127.0.0.1:${port}`,
-    close: () => new Promise((r) => server.close(() => r())),
+    close: () => new Promise<void>((r) => server.close(() => r())),
   };
 }
 
-async function waitForReady(baseUrl, child, logs) {
+async function waitForReady(baseUrl: string, child: ChildProcess, logs: string[]): Promise<unknown> {
   const deadline = Date.now() + 30_000;
   let lastErr = '';
   while (Date.now() < deadline) {
@@ -238,27 +263,31 @@ async function waitForReady(baseUrl, child, logs) {
       if (res.status === 200) return await res.json();
       lastErr = `HTTP ${res.status}`;
     } catch (err) {
-      lastErr = err.message;
+      lastErr = err instanceof Error ? err.message : String(err);
     }
     await new Promise((r) => setTimeout(r, 150));
   }
   throw new Error(`Timed out waiting for ${baseUrl}/health/ready (${lastErr}).\n${logs.join('')}`);
 }
 
-async function stopProcess(child) {
+async function stopProcess(child: ChildProcess | null | undefined): Promise<void> {
   if (!child || child.exitCode !== null) return;
   child.kill('SIGTERM');
   const exited = await Promise.race([
-    new Promise((r) => child.once('exit', () => r(true))),
-    new Promise((r) => setTimeout(() => r(false), 5000)),
+    new Promise<boolean>((r) => child.once('exit', () => r(true))),
+    new Promise<boolean>((r) => setTimeout(() => r(false), 5000)),
   ]);
   if (!exited && child.exitCode === null) {
     child.kill('SIGKILL');
-    await new Promise((r) => child.once('exit', r));
+    await new Promise<void>((r) => child.once('exit', () => r()));
   }
 }
 
-async function runCell(frontend, backend, upstream) {
+async function runCell(
+  frontend: string,
+  backend: string,
+  upstream: { seekBaseUrl: string },
+): Promise<E2eCellResult> {
   const workDir = mkdtempSync(join(tmpdir(), `jw-e2e-${frontend}-${backend}-`));
   const dbPath = join(workDir, 'workbench.db');
   const dataDir = join(workDir, 'data');
@@ -275,17 +304,17 @@ async function runCell(frontend, backend, upstream) {
     writeFileSync(join(resumesDir, rFile), `%PDF-1.4\n% Dummy ${rFile}\n%%EOF\n`);
   }
 
-  execFileSync('node', [SEED_SCRIPT, '--count', '500', '--seed', '42', '--today', TODAY_ISO, '--out', dbPath], {
+  execFileSync('bun', [SEED_SCRIPT, '--count', '500', '--seed', '42', '--today', TODAY_ISO, '--out', dbPath], {
     stdio: 'pipe',
   });
 
   const bePort = await getFreePort();
   const beUrl = `http://127.0.0.1:${bePort}`;
   const spec = resolveBackendSpec(backend, bePort, dbPath, dataDir, upstream.seekBaseUrl);
-  const logs = [];
+  const logs: string[] = [];
   const backendProc = spawn(spec.cmd, spec.args, { cwd: spec.cwd, env: spec.env, stdio: ['ignore', 'pipe', 'pipe'] });
-  backendProc.stdout.on('data', (d) => logs.push(d.toString()));
-  backendProc.stderr.on('data', (d) => logs.push(d.toString()));
+  backendProc.stdout?.on('data', (d: Buffer) => logs.push(d.toString()));
+  backendProc.stderr?.on('data', (d: Buffer) => logs.push(d.toString()));
 
   const feServer = await startStaticServer(resolveFrontendDist(frontend));
   const playwrightCli = join(REPO_ROOT, 'node_modules/@playwright/test/cli.js');
@@ -293,11 +322,11 @@ async function runCell(frontend, backend, upstream) {
   try {
     await waitForReady(beUrl, backendProc, logs);
     const e2eUrl = `${feServer.url}/?api=${encodeURIComponent(beUrl)}`;
-    console.log(`\n=== E2E Cell: ${frontend} × ${backend} ===`);
+    console.log(`\n=== E2E Cell: ${frontend} x ${backend} ===`);
     console.log(`Frontend: ${e2eUrl}`);
 
-    await new Promise((resolveRun, rejectRun) => {
-      const pw = spawn('node', [playwrightCli, 'test', '--config', join(__dirname, 'playwright.config.mjs')], {
+    await new Promise<void>((resolveRun, rejectRun) => {
+      const pw = spawn('node', [playwrightCli, 'test', '--config', join(__dirname, 'playwright.config.ts')], {
         cwd: __dirname,
         env: {
           ...process.env,
@@ -323,10 +352,10 @@ async function runCell(frontend, backend, upstream) {
   }
 }
 
-async function main() {
+async function main(): Promise<void> {
   const { frontends, backends } = parseArgs(process.argv.slice(2));
   const upstream = await startMockSeekUpstream();
-  const results = [];
+  const results: E2eCellResult[] = [];
 
   try {
     for (const frontend of frontends) {
@@ -335,8 +364,9 @@ async function main() {
           const res = await runCell(frontend, backend, upstream);
           results.push(res);
         } catch (err) {
-          console.error(`FAIL [${frontend} x ${backend}]: ${err.message}`);
-          results.push({ frontend, backend, ok: false, error: err.message });
+          const msg = err instanceof Error ? err.message : String(err);
+          console.error(`FAIL [${frontend} x ${backend}]: ${msg}`);
+          results.push({ frontend, backend, ok: false, error: msg });
         }
       }
     }

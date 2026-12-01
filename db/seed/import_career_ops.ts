@@ -1,11 +1,11 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
- * One-way, read-only importer from ~/Projects/career-ops/data/ into job-workbench's
- * shared SQLite schema (db/migrations/V1__init.sql).
+ * One-way, read-only importer from an external career-ops directory into
+ * job-workbench's shared SQLite schema (`db/migrations/V*.sql`).
  * Never mutates anything inside the source career-ops directory.
  *
  * Usage:
- *   node db/seed/import_career_ops.mjs --source <path/to/career-ops> --out <path.db> [--today 2026-12-01]
+ *   bun db/seed/import_career_ops.ts --source <path/to/career-ops> --out <path.db> [--today 2026-12-01]
  */
 
 import { createHash } from 'node:crypto';
@@ -18,7 +18,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../..');
 const MIGRATIONS_DIR = join(REPO_ROOT, 'db/migrations');
 
-const MIME_BY_EXT = new Map([
+const MIME_BY_EXT = new Map<string, string>([
   ['.pdf', 'application/pdf'],
   ['.jpg', 'image/jpeg'],
   ['.jpeg', 'image/jpeg'],
@@ -28,8 +28,75 @@ const MIME_BY_EXT = new Map([
   ['.rtf', 'application/rtf'],
 ]);
 
-function parseArgs(argv) {
-  const out = {
+interface ImportOptions {
+  source: string;
+  outPath: string;
+  today: string;
+}
+
+interface RawPipelineEntry {
+  url: string;
+  portal: string;
+  linkLabel?: string;
+  seekId?: string | null;
+  company: string;
+  role: string;
+  location?: string;
+  workType?: string;
+  posted?: string;
+  closes?: string;
+  rawMeta?: string;
+}
+
+interface JdIntelRecord {
+  id?: string;
+  salaryLabel?: string;
+  teaser?: string;
+  bulletPoints?: string[];
+  classification?: string;
+  subclassification?: string;
+  workArrangement?: string;
+  locationLabel?: string;
+  resolvedLocation?: string | null;
+  fitScore?: number;
+  ofertaScore?: number;
+  jdSummary?: string;
+  closed?: boolean;
+  licenceRisk?: boolean;
+  source?: string;
+}
+
+interface AppRowRecord {
+  id: number;
+  date: string;
+  company: string;
+  role: string;
+  score: string;
+  status: string;
+  pdf: string;
+  report: string;
+  notes: string;
+  url: string;
+  via: string;
+}
+
+interface SrcStatusEvent {
+  app_id: number;
+  status: string;
+  date: string;
+  source: string;
+}
+
+interface ParserModule {
+  parsePipelineText(md: string): RawPipelineEntry[];
+  parseTrackerText(md: string): {
+    byCompanyRole: Map<string, { num: number; company: string; role: string; score: string; status: string; url: string }>;
+  };
+  normalizeSeekUrl(url: string): { seekId?: string | null };
+}
+
+function parseArgs(argv: string[]): ImportOptions {
+  const out: ImportOptions = {
     source: process.env.CAREER_OPS_SOURCE || '',
     outPath: '',
     today: '2026-12-01',
@@ -40,7 +107,7 @@ function parseArgs(argv) {
     else if (a === '--out' && i + 1 < argv.length) out.outPath = argv[++i];
     else if (a === '--today' && i + 1 < argv.length) out.today = argv[++i];
     else if (a === '--help' || a === '-h') {
-      console.log('Usage: node db/seed/import_career_ops.mjs --source <career-ops-dir> --out <path.db> [--today 2026-12-01]');
+      console.log('Usage: bun db/seed/import_career_ops.ts --source <career-ops-dir> --out <path.db> [--today 2026-12-01]');
       process.exit(0);
     } else {
       throw new Error(`Unknown or incomplete argument: ${a}`);
@@ -51,13 +118,13 @@ function parseArgs(argv) {
   return out;
 }
 
-function normKey(company, role) {
+function normKey(company: string, role: string): string {
   const c = String(company || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const r = String(role || '').toLowerCase().replace(/\[[^\]]+\]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   return `${c}::${r}`;
 }
 
-function makeJobId(raw) {
+function makeJobId(raw: RawPipelineEntry): string {
   if (raw.seekId) return `seek-${raw.seekId}`;
   const wfaMatch = String(raw.url || '').match(/workforceaustralia\.gov\.au\/individuals\/jobs\/details\/(\d+)/i);
   if (wfaMatch) return `wfa-${wfaMatch[1]}`;
@@ -68,7 +135,7 @@ function makeJobId(raw) {
   return `${portalSlug}-${digest}`;
 }
 
-function extractExternalId(raw) {
+function extractExternalId(raw: RawPipelineEntry): string | null {
   if (raw.seekId) return raw.seekId;
   const url = String(raw.url || '');
   const wfaMatch = url.match(/workforceaustralia\.gov\.au\/individuals\/jobs\/details\/(\d+)/i);
@@ -78,7 +145,7 @@ function extractExternalId(raw) {
   return null;
 }
 
-function extractHref(cell) {
+function extractHref(cell: string): string {
   const m = String(cell || '').match(/\((https?:\/\/[^)]+)\)/);
   if (m) return m[1].trim();
   const raw = String(cell || '').trim();
@@ -89,7 +156,7 @@ const { source, outPath, today } = parseArgs(process.argv.slice(2));
 const sourceRoot = resolve(source);
 const absOut = resolve(process.cwd(), outPath);
 const parserUrl = pathToFileURL(join(sourceRoot, 'data/workbench/parser.mjs')).href;
-const { parsePipelineText, parseTrackerText, normalizeSeekUrl } = await import(parserUrl);
+const { parsePipelineText, parseTrackerText, normalizeSeekUrl } = (await import(parserUrl)) as ParserModule;
 
 mkdirSync(dirname(absOut), { recursive: true });
 for (const suffix of ['', '-wal', '-shm']) {
@@ -108,33 +175,48 @@ const evidenceRoot = join(sourceRoot, 'data/evidence');
 const pipelineMd = existsSync(pipelinePath) ? readFileSync(pipelinePath, 'utf8') : '';
 const rawEntries = parsePipelineText(pipelineMd);
 
-let triageState = {};
+let triageState: Record<string, string> = {};
 if (existsSync(stateJsonPath)) {
   try {
-    triageState = JSON.parse(readFileSync(stateJsonPath, 'utf8')) || {};
-  } catch { triageState = {}; }
+    triageState = (JSON.parse(readFileSync(stateJsonPath, 'utf8')) as Record<string, string>) || {};
+  } catch {
+    triageState = {};
+  }
 }
 
-// Load jd-intel.json + data/cache/http/* matching parser.mjs loadJdIntel()
-const intelMap = { bySeekId: {}, byWfaId: {}, byLiId: {} };
+const intelMap: {
+  bySeekId: Record<string, JdIntelRecord>;
+  byWfaId: Record<string, JdIntelRecord>;
+  byLiId: Record<string, JdIntelRecord>;
+} = { bySeekId: {}, byWfaId: {}, byLiId: {} };
+
 if (existsSync(jdIntelJsonPath)) {
-  const parsed = JSON.parse(readFileSync(jdIntelJsonPath, 'utf8'));
+  const parsed = JSON.parse(readFileSync(jdIntelJsonPath, 'utf8')) as Partial<typeof intelMap>;
   if (parsed?.bySeekId) Object.assign(intelMap.bySeekId, parsed.bySeekId);
   if (parsed?.byWfaId) Object.assign(intelMap.byWfaId, parsed.byWfaId);
   if (parsed?.byLiId) Object.assign(intelMap.byLiId, parsed.byLiId);
 }
+
 if (existsSync(cacheHttpDir)) {
   for (const name of readdirSync(cacheHttpDir)) {
     try {
-      const outer = JSON.parse(readFileSync(join(cacheHttpDir, name), 'utf8'));
-      const body = typeof outer?.body === 'string' ? JSON.parse(outer.body) : outer?.body;
+      const outer = JSON.parse(readFileSync(join(cacheHttpDir, name), 'utf8')) as { body?: unknown };
+      const body = (typeof outer?.body === 'string' ? JSON.parse(outer.body) : outer?.body) as {
+        data?: Array<Record<string, unknown>>;
+      };
       const rows = Array.isArray(body?.data) ? body.data : [];
       for (const it of rows) {
         const id = it?.id != null ? String(it.id) : '';
         if (!id || intelMap.bySeekId[id]) continue;
-        const cls = Array.isArray(it.classifications) && it.classifications[0] ? it.classifications[0] : {};
-        const loc = Array.isArray(it.locations) && it.locations[0] ? it.locations[0] : {};
-        const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+        const classifications = Array.isArray(it.classifications) ? it.classifications : [];
+        const cls = (classifications[0] ?? {}) as {
+          subclassification?: { description?: string };
+          classification?: { description?: string };
+        };
+        const locations = Array.isArray(it.locations) ? it.locations : [];
+        const loc = (locations[0] ?? {}) as { label?: string };
+        const clean = (s: unknown): string => String(s || '').replace(/\s+/g, ' ').trim();
+        const workArrangements = (it.workArrangements ?? {}) as { displayText?: string };
         intelMap.bySeekId[id] = {
           id,
           salaryLabel: clean(it.salaryLabel),
@@ -142,16 +224,18 @@ if (existsSync(cacheHttpDir)) {
           teaser: clean(it.teaser),
           subclassification: clean(cls?.subclassification?.description),
           classification: clean(cls?.classification?.description),
-          workArrangement: clean(it?.workArrangements?.displayText),
+          workArrangement: clean(workArrangements?.displayText),
           locationLabel: clean(loc?.label),
           source: 'seek-v5-cache',
         };
       }
-    } catch { /* skip unreadable cache entry */ }
+    } catch {
+      /* skip unreadable cache entry */
+    }
   }
 }
 
-function findIntel(raw) {
+function findIntel(raw: RawPipelineEntry): JdIntelRecord | null {
   if (raw.seekId && intelMap.bySeekId[raw.seekId]) return intelMap.bySeekId[raw.seekId];
   const url = String(raw.url || '');
   const wfaMatch = url.match(/workforceaustralia\.gov\.au\/individuals\/jobs\/details\/(\d+)/i);
@@ -176,8 +260,8 @@ const insertJob = db.prepare(`
     triage_status, pipeline_stage, created_at, updated_at
   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `);
-const updateJobCloses = db.prepare(`UPDATE jobs SET closes_date = ? WHERE id = ?`);
-const insertLink = db.prepare(`INSERT OR IGNORE INTO job_links (job_id, portal, label, url, created_at) VALUES (?, ?, ?, ?, ?)`);
+const updateJobCloses = db.prepare('UPDATE jobs SET closes_date = ? WHERE id = ?');
+const insertLink = db.prepare('INSERT OR IGNORE INTO job_links (job_id, portal, label, url, created_at) VALUES (?, ?, ?, ?, ?)');
 const insertIntel = db.prepare(`
   INSERT OR REPLACE INTO job_intel (
     job_id, salary_label, teaser, bullet_points_json, classification,
@@ -203,18 +287,23 @@ const insertEvidence = db.prepare(`
   ) VALUES (?, ?, ?, ?, ?, ?, ?)
 `);
 
-const bySeek = new Map();
-const byTitle = new Map();
-const byUrl = new Map();
-const bySeekIdToJobId = new Map();
-const byWfaIdToJobId = new Map();
-const byCompanyRoleToJobId = new Map();
+interface TrackedJobRef {
+  id: string;
+  closes?: string;
+}
+
+const bySeek = new Map<string, TrackedJobRef>();
+const byTitle = new Map<string, TrackedJobRef>();
+const byUrl = new Map<string, TrackedJobRef>();
+const bySeekIdToJobId = new Map<string, string>();
+const byWfaIdToJobId = new Map<string, string>();
+const byCompanyRoleToJobId = new Map<string, string>();
 let importedJobs = 0;
 
 db.exec('BEGIN;');
 try {
   for (const raw of rawEntries) {
-    let existingId = null;
+    let existingId: TrackedJobRef | undefined;
     if (raw.seekId && bySeek.has(raw.seekId)) {
       existingId = bySeek.get(raw.seekId);
     } else if (byUrl.has(raw.url)) {
@@ -225,7 +314,7 @@ try {
     }
 
     if (existingId) {
-      insertLink.run(existingId.id, raw.portal, raw.linkLabel, raw.url, nowIso);
+      insertLink.run(existingId.id, raw.portal, raw.linkLabel || raw.portal, raw.url, nowIso);
       if (!existingId.closes && raw.closes) {
         existingId.closes = raw.closes;
         updateJobCloses.run(raw.closes, existingId.id);
@@ -237,7 +326,7 @@ try {
     const extId = extractExternalId(raw);
     const rawTriage = triageState[jobId];
     const triageStatus = (rawTriage === 'Saved' || rawTriage === 'Skip') ? rawTriage : 'Todo';
-    const rec = { id: jobId, closes: raw.closes };
+    const rec: TrackedJobRef = { id: jobId, closes: raw.closes };
 
     insertJob.run(
       jobId, raw.portal, extId, raw.url, raw.company, raw.role,
@@ -245,7 +334,7 @@ try {
       raw.posted || '', raw.closes || '', raw.rawMeta || '',
       triageStatus, 'Pending', nowIso, nowIso,
     );
-    insertLink.run(jobId, raw.portal, raw.linkLabel, raw.url, nowIso);
+    insertLink.run(jobId, raw.portal, raw.linkLabel || raw.portal, raw.url, nowIso);
 
     if (raw.seekId) {
       bySeek.set(raw.seekId, rec);
@@ -253,8 +342,8 @@ try {
     }
     const wfaM = raw.url.match(/workforceaustralia\.gov\.au\/individuals\/jobs\/details\/(\d+)/i);
     if (wfaM) byWfaIdToJobId.set(wfaM[1], jobId);
-    byUrl.set(raw.url.replace(/\/+$/, ''), jobId);
-    byUrl.set(raw.url.replace(/[?#].*$/, '').replace(/\/+$/, ''), jobId);
+    byUrl.set(raw.url.replace(/\/+$/, ''), rec);
+    byUrl.set(raw.url.replace(/[?#].*$/, '').replace(/\/+$/, ''), rec);
     if (!/undisclosed|private advertiser/i.test(raw.company)) {
       const ck = normKey(raw.company, raw.role);
       byTitle.set(ck, rec);
@@ -285,20 +374,34 @@ try {
     importedJobs += 1;
   }
 
-  // Import tracker rows from career-ops/data/applications.db (preferred) or applications.md
-  let appRows = [];
-  let srcEvents = [];
+  let appRows: AppRowRecord[] = [];
+  let srcEvents: SrcStatusEvent[] = [];
   if (existsSync(trackerDbPath)) {
     const srcDb = new DatabaseSync(trackerDbPath, { readOnly: true });
     try {
-      const cols = srcDb.prepare('SELECT id, date, company, role, score, status, pdf, report, notes, extras FROM applications ORDER BY id').all();
-      const headerRow = srcDb.prepare('SELECT value FROM meta WHERE key = ?').get('md_header');
+      const cols = srcDb.prepare('SELECT id, date, company, role, score, status, pdf, report, notes, extras FROM applications ORDER BY id').all() as Array<{
+        id: number;
+        date: string;
+        company: string;
+        role: string;
+        score: string;
+        status: string;
+        pdf: string;
+        report: string;
+        notes: string;
+        extras: string;
+      }>;
+      const headerRow = srcDb.prepare('SELECT value FROM meta WHERE key = ?').get('md_header') as { value?: string } | undefined;
       const headerCols = String(headerRow?.value || '').split('|').slice(1, -1).map((c) => c.trim().toLowerCase());
       const urlIdx = headerCols.indexOf('url');
       const viaIdx = headerCols.findIndex((c) => c === 'via' || c === 'applied via');
       appRows = cols.map((r) => {
-        let extras = {};
-        try { extras = JSON.parse(r.extras || '{}') || {}; } catch { extras = {}; }
+        let extras: Record<string, unknown> = {};
+        try {
+          extras = (JSON.parse(r.extras || '{}') as Record<string, unknown>) || {};
+        } catch {
+          extras = {};
+        }
         const urlCell = urlIdx >= 0 ? String(extras[urlIdx] || '') : String(extras[9] || '');
         const viaCell = viaIdx >= 0 ? String(extras[viaIdx] || '') : String(extras[8] || '');
         return {
@@ -316,20 +419,31 @@ try {
         };
       });
       try {
-        srcEvents = srcDb.prepare('SELECT app_id, status, date, source FROM status_events ORDER BY id').all();
-      } catch { srcEvents = []; }
+        srcEvents = srcDb.prepare('SELECT app_id, status, date, source FROM status_events ORDER BY id').all() as unknown as SrcStatusEvent[];
+      } catch {
+        srcEvents = [];
+      }
     } finally {
       srcDb.close();
     }
   } else if (existsSync(trackerMdPath)) {
     const parsed = parseTrackerText(readFileSync(trackerMdPath, 'utf8'));
-    const seenIds = new Set();
+    const seenIds = new Set<number>();
     for (const rec of parsed.byCompanyRole.values()) {
       if (seenIds.has(rec.num)) continue;
       seenIds.add(rec.num);
       appRows.push({
-        id: rec.num, date: today, company: rec.company, role: rec.role,
-        score: rec.score, status: rec.status, pdf: '', report: '', notes: '', url: rec.url, via: '',
+        id: rec.num,
+        date: today,
+        company: rec.company,
+        role: rec.role,
+        score: rec.score,
+        status: rec.status,
+        pdf: '',
+        report: '',
+        notes: '',
+        url: rec.url,
+        via: '',
       });
     }
   }
@@ -339,7 +453,7 @@ try {
     const cleanUrl = r.url || '';
     const norm = cleanUrl ? normalizeSeekUrl(cleanUrl) : null;
     const wfaM = cleanUrl.match(/workforceaustralia\.gov\.au\/individuals\/jobs\/details\/(\d+)/i);
-    const matchedJobId = (cleanUrl && (byUrl.get(cleanUrl.replace(/\/+$/, '')) || byUrl.get(cleanUrl.replace(/[?#].*$/, '').replace(/\/+$/, ''))))
+    const matchedJobId = (cleanUrl && (byUrl.get(cleanUrl.replace(/\/+$/, ''))?.id || byUrl.get(cleanUrl.replace(/[?#].*$/, '').replace(/\/+$/, ''))?.id))
       || (norm?.seekId && bySeekIdToJobId.get(norm.seekId))
       || (wfaM && byWfaIdToJobId.get(wfaM[1]))
       || byCompanyRoleToJobId.get(normKey(r.company, r.role))

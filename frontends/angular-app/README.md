@@ -45,7 +45,7 @@ npm --workspace=@job-workbench/angular-app run typecheck
 npm --workspace=@job-workbench/angular-app run build
 
 # Run Playwright E2E suite against backends
-node tests/e2e/run-e2e-matrix.mjs --frontends angular --backends rust-axum,bun-hono
+bun tests/e2e/run-e2e-matrix.ts --frontends angular --backends rust-axum,bun-hono
 ```
 
 ---

@@ -7,6 +7,7 @@ import {
   buildQuickSwapCoverLetter,
   resolveResumeForTrack,
   templateForJob,
+  type QuickApplyProfileInput,
 } from '../src/index.ts';
 
 test('templateForJob maps sector and resumeTrack deterministically', () => {
@@ -41,7 +42,7 @@ test('buildQuickPitch and custom profile overrides interpolate cleanly', () => {
   assert.ok(pitch.includes('Northside Health'));
   assert.equal(RESUME_BY_TRACK['IT Support'], 'Resume_IT_Support.pdf');
 
-  const customProfile = {
+  const customProfile: QuickApplyProfileInput = {
     candidate: { fullName: 'Taylor Kim', shortLocation: 'North Sector', email: 'taylor@example.com' },
     resumes: [{ key: 'IT Support', file: 'Custom_IT_Resume.pdf' }],
     quickApply: {

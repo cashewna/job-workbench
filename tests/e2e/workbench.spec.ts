@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-const FRONTEND_URL = process.env.E2E_FRONTEND_URL || 'http://127.0.0.1:5173/?api=http://127.0.0.1:4325';
-const EXPECTED_RUNTIME = process.env.E2E_RUNTIME || '';
+const FRONTEND_URL: string = process.env.E2E_FRONTEND_URL || 'http://127.0.0.1:5173/?api=http://127.0.0.1:4325';
+const EXPECTED_RUNTIME: string = process.env.E2E_RUNTIME || '';
 
-const TINY_PNG = Buffer.from(
+const TINY_PNG: Buffer = Buffer.from(
   '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489' +
     '0000000d49444154789c6360606060000000050001a5f645400000000049454e44ae426082',
   'hex',
@@ -138,7 +138,7 @@ test.describe.serial('job-workbench cross-stack parity', () => {
     await expect(evLink).toContainText('seek-confirmation.png');
 
     const evHref = await evLink.getAttribute('href');
-    expect(evHref).toBeTruthy();
+    if (!evHref) throw new Error('Expected evidence link href');
     const evRes = await page.request.get(evHref);
     expect(evRes.status()).toBe(200);
     const evBytes = await evRes.body();
@@ -150,7 +150,7 @@ test.describe.serial('job-workbench cross-stack parity', () => {
     await expect(effortModal.getByTestId('effort-pdf-meta')).toContainText('underLimit: true');
 
     const pdfHref = await pdfLink.getAttribute('href');
-    expect(pdfHref).toBeTruthy();
+    if (!pdfHref) throw new Error('Expected effort PDF href');
     const pdfRes = await page.request.get(pdfHref);
     expect(pdfRes.status()).toBe(200);
     const pdfBytes = await pdfRes.body();
@@ -202,16 +202,19 @@ test.describe.serial('job-workbench cross-stack parity', () => {
     await expect(updatedCard).toContainText('Verified via Playwright E2E');
 
     const trackerHref = await page.getByTestId('btn-export-tracker').getAttribute('href');
+    if (!trackerHref) throw new Error('Expected tracker export href');
     const trackerRes = await page.request.get(trackerHref);
     expect(trackerRes.status()).toBe(200);
     expect(await trackerRes.text()).toContain('MockCloud Pty Ltd');
 
     const csvHref = await page.getByTestId('btn-export-csv').getAttribute('href');
+    if (!csvHref) throw new Error('Expected CSV export href');
     const csvRes = await page.request.get(csvHref);
     expect(csvRes.status()).toBe(200);
     expect(await csvRes.text()).toContain('id,sector,company,role');
 
     const resumeHref = await page.getByTestId('resume-link-Tech').getAttribute('href');
+    if (!resumeHref) throw new Error('Expected resume link href');
     const resumeRes = await page.request.get(resumeHref);
     expect(resumeRes.status()).toBe(200);
     expect((await resumeRes.body()).subarray(0, 5).toString('utf8')).toBe('%PDF-');

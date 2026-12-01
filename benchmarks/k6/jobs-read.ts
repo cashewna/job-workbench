@@ -1,8 +1,8 @@
 import http from 'k6/http';
 import { check } from 'k6';
 
-const BASE_URL = __ENV.BASE_URL || 'http://127.0.0.1:4325';
-const QUERY = __ENV.QUERY || 'sector=Tech&sort=rating&limit=50';
+const BASE_URL: string = __ENV.BASE_URL || 'http://127.0.0.1:4325';
+const QUERY: string = __ENV.QUERY || 'sector=Tech&sort=rating&limit=50';
 
 export const options = {
   vus: Number(__ENV.VUS || 10),
@@ -12,7 +12,7 @@ export const options = {
   },
 };
 
-export default function () {
+export default function (): void {
   const res = http.get(`${BASE_URL}/api/jobs?${QUERY}`);
   check(res, {
     'status is 200': (r) => r.status === 200,

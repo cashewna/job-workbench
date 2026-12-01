@@ -50,7 +50,7 @@ npm --workspace=@job-workbench/solid-app run typecheck
 npm --workspace=@job-workbench/solid-app run build
 
 # Run Playwright E2E suite against backends
-node tests/e2e/run-e2e-matrix.mjs --frontends solid --backends rust-axum,bun-hono
+bun tests/e2e/run-e2e-matrix.ts --frontends solid --backends rust-axum,bun-hono
 ```
 
 ---

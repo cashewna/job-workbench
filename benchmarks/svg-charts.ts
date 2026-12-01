@@ -6,7 +6,7 @@
  * "(↑ Higher is better)".
  */
 
-function escXml(str) {
+function escXml(str: unknown): string {
   return String(str)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -15,7 +15,7 @@ function escXml(str) {
     .replaceAll("'", '&apos;');
 }
 
-function niceVal(v, decimals = 1) {
+function niceVal(v: number | null | undefined, decimals = 1): string {
   if (v === null || v === undefined || !Number.isFinite(Number(v))) return 'n/a';
   const n = Number(v);
   return decimals === 0 ? Math.round(n).toLocaleString('en-US') : n.toFixed(decimals);
@@ -32,9 +32,9 @@ const PALETTE = {
   secondary: '#0891b2',
   tertiary: '#7c3aed',
   warn: '#d97706',
-};
+} as const;
 
-const TARGET_COLOR = {
+const TARGET_COLOR: Record<string, string> = {
   'rust-axum': '#059669',
   'bun-hono': '#0891b2',
   'node-hono': '#0284c7',
@@ -47,6 +47,23 @@ const TARGET_COLOR = {
   react: '#7c3aed',
 };
 
+export interface ChartBarItem {
+  key: string;
+  label: string;
+  value: number;
+  color?: string;
+}
+
+export interface HorizontalBarChartOptions {
+  title: string;
+  directionText: string;
+  subtitle: string;
+  unit?: string;
+  decimals?: number;
+  items: ChartBarItem[];
+  width?: number;
+}
+
 export function renderHorizontalBarChartSvg({
   title,
   directionText,
@@ -55,7 +72,7 @@ export function renderHorizontalBarChartSvg({
   decimals = 1,
   items,
   width = 820,
-}) {
+}: HorizontalBarChartOptions): string {
   const padL = 225;
   const padR = 110;
   const padT = 68;
@@ -66,14 +83,13 @@ export function renderHorizontalBarChartSvg({
   const height = padT + items.length * rowH + padB;
   const maxVal = Math.max(1e-6, ...items.map((it) => (Number.isFinite(it.value) ? it.value : 0)));
 
-  const lines = [
+  const lines: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escXml(`${title} ${directionText}`)}">`,
     `  <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="10" fill="${PALETTE.bg}" stroke="${PALETTE.border}" />`,
     `  <text x="20" y="28" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" fill="${PALETTE.text}">${escXml(title)} <tspan fill="${PALETTE.primary}" font-size="13">${escXml(directionText)}</tspan></text>`,
     `  <text x="20" y="48" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11.5" fill="${PALETTE.muted}">${escXml(subtitle)}</text>`,
   ];
 
-  // Vertical grid ticks (0, 25%, 50%, 75%, 100%)
   for (let i = 0; i <= 4; i += 1) {
     const frac = i / 4;
     const x = padL + plotW * frac;
@@ -108,14 +124,37 @@ export function renderHorizontalBarChartSvg({
   return `${lines.join('\n')}\n`;
 }
 
+export interface GroupedSeriesSpec {
+  key: string;
+  label: string;
+  color: string;
+  unit?: string;
+  decimals?: number;
+}
+
+export interface GroupedRowSpec {
+  key: string;
+  label: string;
+  values: number[];
+}
+
+export interface GroupedComparisonOptions {
+  title: string;
+  directionText: string;
+  subtitle: string;
+  series: GroupedSeriesSpec[];
+  rows: GroupedRowSpec[];
+  width?: number;
+}
+
 export function renderGroupedComparisonSvg({
   title,
   directionText,
   subtitle,
-  series, // [{ key, label, color, unit, decimals }]
-  rows, // [{ key, label, values: [number, ...] }]
+  series,
+  rows,
   width = 840,
-}) {
+}: GroupedComparisonOptions): string {
   const padL = 225;
   const padR = 115;
   const padT = 82;
@@ -130,14 +169,13 @@ export function renderGroupedComparisonSvg({
   const allVals = rows.flatMap((r) => r.values.filter((v) => Number.isFinite(v)));
   const maxVal = Math.max(1e-6, ...allVals);
 
-  const lines = [
+  const lines: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escXml(`${title} ${directionText}`)}">`,
     `  <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="10" fill="${PALETTE.bg}" stroke="${PALETTE.border}" />`,
     `  <text x="20" y="28" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" fill="${PALETTE.text}">${escXml(title)} <tspan fill="${PALETTE.primary}" font-size="13">${escXml(directionText)}</tspan></text>`,
     `  <text x="20" y="46" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11.5" fill="${PALETTE.muted}">${escXml(subtitle)}</text>`,
   ];
 
-  // Legend
   let legX = 20;
   for (const s of series) {
     lines.push(`  <rect x="${legX}" y="57" width="12" height="12" rx="3" fill="${s.color}" />`);
@@ -182,13 +220,28 @@ export function renderGroupedComparisonSvg({
   return `${lines.join('\n')}\n`;
 }
 
+export interface FacetedPanelSpec {
+  title: string;
+  unit?: string;
+  decimals?: number;
+  items: ChartBarItem[];
+}
+
+export interface FacetedPanelsOptions {
+  title: string;
+  directionText: string;
+  subtitle: string;
+  panels: FacetedPanelSpec[];
+  width?: number;
+}
+
 export function renderFacetedPanelsSvg({
   title,
   directionText,
   subtitle,
-  panels, // [{ title, unit, decimals, items: [{ key, label, value }] }]
+  panels,
   width = 860,
-}) {
+}: FacetedPanelsOptions): string {
   const padL = 225;
   const padR = 115;
   const headerH = 66;
@@ -207,7 +260,7 @@ export function renderFacetedPanelsSvg({
   });
   const height = curY + footerPad - panelGap;
 
-  const lines = [
+  const lines: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escXml(`${title} ${directionText}`)}">`,
     `  <rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="10" fill="${PALETTE.bg}" stroke="${PALETTE.border}" />`,
     `  <text x="20" y="28" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700" fill="${PALETTE.text}">${escXml(title)} <tspan fill="${PALETTE.primary}" font-size="13">${escXml(directionText)}</tspan></text>`,

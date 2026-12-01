@@ -48,9 +48,9 @@ job-workbench/
 │   ├── migrations/
 │   │   └── V1__init.sql              # Shared SQLite schema (WAL, unique constraints, indexes)
 │   └── seed/
-│       ├── extract_golden_vectors.mjs
-│       ├── import_career_ops.mjs     # One-way import from ~/Projects/career-ops/data/
-│       └── generate_dataset.mjs      # Deterministic 500 / 1,000 / 2,000 job fixtures
+│       ├── extract_golden_vectors.ts
+│       ├── import_career_ops.ts      # One-way import from career-ops/data/
+│       └── generate_dataset.ts       # Deterministic 500 / 1,000 / 2,000 job fixtures
 ├── backends/
 │   ├── pom.xml
 │   ├── core-domain/                  # Pure Java (--release 25): triage scorer, URL normalizer, SEEK DTO mapper, Typst builder

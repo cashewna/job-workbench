@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { WorkbenchApiClient, WorkbenchApiError, resolveApiBaseUrl } from '../src/index.ts';
+import {
+  WorkbenchApiClient,
+  WorkbenchApiError,
+  resolveApiBaseUrl,
+  type FetchLike,
+} from '../src/index.ts';
+
+interface RecordedCall {
+  url: string;
+  init?: RequestInit;
+}
 
 test('resolveApiBaseUrl prioritizes ?api= query param, global override, vite env, and default', () => {
   assert.equal(resolveApiBaseUrl({ search: '?api=http://127.0.0.1:4999/' }), 'http://127.0.0.1:4999');
@@ -10,9 +20,9 @@ test('resolveApiBaseUrl prioritizes ?api= query param, global override, vite env
 });
 
 test('listJobs serializes non-empty filter query params cleanly', async () => {
-  const calls = [];
-  const fakeFetch = async (url, init) => {
-    calls.push({ url, init });
+  const calls: RecordedCall[] = [];
+  const fakeFetch: FetchLike = async (url, init) => {
+    calls.push({ url: String(url), init });
     return new Response(
       JSON.stringify({
         generatedAt: '2026-12-01T00:00:00Z',
@@ -53,7 +63,7 @@ test('listJobs serializes non-empty filter query params cleanly', async () => {
 });
 
 test('409 DUPLICATE_JOB throws typed WorkbenchApiError with existingJobId', async () => {
-  const fakeFetch = async () =>
+  const fakeFetch: FetchLike = async () =>
     new Response(
       JSON.stringify({ error: 'Duplicate SEEK ID', code: 'DUPLICATE_JOB', existingJobId: 'seek-123' }),
       { status: 409, headers: { 'content-type': 'application/json' } },
@@ -62,7 +72,7 @@ test('409 DUPLICATE_JOB throws typed WorkbenchApiError with existingJobId', asyn
   const client = new WorkbenchApiClient('http://127.0.0.1:4325', fakeFetch);
   await assert.rejects(
     () => client.addJob({ url: 'https://www.seek.com.au/job/123', company: 'Acme', role: 'Dev' }),
-    (err) => {
+    (err: unknown) => {
       assert.ok(err instanceof WorkbenchApiError);
       assert.equal(err.status, 409);
       assert.equal(err.code, 'DUPLICATE_JOB');
@@ -91,9 +101,9 @@ test('URL builder helpers encode path segments safely', () => {
 });
 
 test('getProfile and updateProfileSettings hit /api/profile endpoints', async () => {
-  const calls = [];
-  const fakeFetch = async (url, init) => {
-    calls.push({ url, init });
+  const calls: RecordedCall[] = [];
+  const fakeFetch: FetchLike = async (url, init) => {
+    calls.push({ url: String(url), init });
     return new Response(
       JSON.stringify({
         profileId: 'example',

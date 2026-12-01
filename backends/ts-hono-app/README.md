@@ -16,7 +16,7 @@ cd backends/ts-hono-app
 npm install
 ```
 
-Root scripts (`run-contract-suite.mjs`, `run-e2e-matrix.mjs`, `run-backends.mjs`) assume `backends/ts-hono-app/node_modules` is installed.
+Root scripts (`run-contract-suite.ts`, `run-e2e-matrix.ts`, `run-backends.ts`) assume `backends/ts-hono-app/node_modules` is installed.
 
 ---
 
@@ -75,7 +75,7 @@ npm run test:bun
 Or run the full OpenAPI contract & scoring-vector suite from the repository root:
 
 ```bash
-node tests/contract/run-contract-suite.mjs --target node-hono --target bun-hono
+bun tests/contract/run-contract-suite.ts --target node-hono --target bun-hono
 ```
 
 ---

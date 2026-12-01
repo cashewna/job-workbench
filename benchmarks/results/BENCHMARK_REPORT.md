@@ -18,7 +18,7 @@ Reproducible side-by-side performance evaluation of **7 backend runtimes** and *
 
 ## 2. Methodology & Fairness Controls
 
-- **Deterministic Datasets:** Seeded via `db/seed/generate_dataset.mjs --seed 42 --today 2026-12-01` at **500 rows and 2000 rows** (`WAL` mode, `foreign_keys=ON`, `busy_timeout=5000`). Each backend run receives an isolated temp database copy.
+- **Deterministic Datasets:** Seeded via `db/seed/generate_dataset.ts --seed 42 --today 2026-12-01` at **500 rows and 2000 rows** (`WAL` mode, `foreign_keys=ON`, `busy_timeout=5000`). Each backend run receives an isolated temp database copy.
 - **Cold Start & Idle RSS:** Spawned from scratch **5 times** against the 500-row DB; measured wall-clock milliseconds via `performance.now()` polling `GET /health/ready` every 5 ms until HTTP 200, then immediately sampled `VmRSS` from `/proc/<pid>/status`.
 - **k6 Load Scenarios (`10s` steady window after warmup):** Every process receives a 25-request warmup (`20 × GET /api/jobs`, `5 × POST /api/jobs/score`) before k6 begins so JVM C2 JIT compiles hot paths.
   - `jobsRead` (10 VUs): `GET /api/jobs?sector=Tech&sort=rating&limit=50` (SQLite catalog read + in-app deterministic scoring & sort).
@@ -179,8 +179,8 @@ See [`benchmarks/README.md`](../README.md) for prerequisites and CLI flags, or r
 
 ```bash
 nix develop --command bash -c "\
-  node benchmarks/run-backends.mjs && \
-  node benchmarks/run-frontends.mjs && \
-  node benchmarks/generate-report.mjs"
+  bun benchmarks/run-backends.ts && \
+  bun benchmarks/run-frontends.ts && \
+  bun benchmarks/generate-report.ts"
 ```
 

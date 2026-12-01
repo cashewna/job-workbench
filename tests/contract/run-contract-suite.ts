@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Shared OpenAPI & scoring-parity contract test suite for all 7 job-workbench backends:
  *   - node-hono
@@ -9,15 +9,13 @@
  *   - quarkus-native
  *   - rust-axum
  *
- * Zero npm dependencies (Node 26 built-ins only).
- *
  * Usage:
- *   node tests/contract/run-contract-suite.mjs --target node-hono
- *   node tests/contract/run-contract-suite.mjs --all
+ *   bun tests/contract/run-contract-suite.ts --target node-hono
+ *   bun tests/contract/run-contract-suite.ts --all
  */
 
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -29,7 +27,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
-import { createServer as createNetServer } from 'node:net';
+import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +36,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../..');
 const VECTORS_PATH = join(REPO_ROOT, 'contracts/fixtures/scoring-vectors.json');
 const PARITY_PROFILE_PATH = join(REPO_ROOT, 'contracts/fixtures/sydney-nw-profile.json');
-const SEED_SCRIPT = join(REPO_ROOT, 'db/seed/generate_dataset.mjs');
+const SEED_SCRIPT = join(REPO_ROOT, 'db/seed/generate_dataset.ts');
 const TODAY_ISO = '2026-12-01';
 const THREE_MIB = 3 * 1024 * 1024;
 
@@ -57,10 +55,70 @@ const ALL_TARGETS = [
   'quarkus-jvm',
   'quarkus-native',
   'rust-axum',
-];
+] as const;
 
-function parseArgs(argv) {
-  const targets = [];
+type BackendTarget = (typeof ALL_TARGETS)[number];
+
+interface CliOptions {
+  targets: BackendTarget[];
+  keepTmp: boolean;
+}
+
+interface LaunchSpec {
+  cmd: string;
+  args: string[];
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+}
+
+interface MockUpstream {
+  baseUrl: string;
+  seekBaseUrl: string;
+  jsonLdUrl: string;
+  setScrapeDelay(ms: number): void;
+  close(): Promise<void>;
+}
+
+interface GoldenScoreCase {
+  id: string;
+  entry: {
+    url: string;
+    portal: string;
+    seekId?: string | null;
+    company: string;
+    role: string;
+    location: string;
+    workType: string;
+    posted: string;
+    closes: string;
+    rawMeta: string;
+  };
+  jdInfo?: {
+    salaryLabel?: string;
+    teaser?: string;
+    bulletPoints?: string[];
+    classification?: string;
+    subclassification?: string;
+    workArrangement?: string;
+    locationLabel?: string;
+    resolvedLocation?: string;
+    fitScore?: number | null;
+    ofertaScore?: number | null;
+    jdSummary?: string;
+    closed?: boolean;
+    licenceRisk?: boolean | null;
+    source?: string;
+  };
+  expected: Record<string, unknown>;
+}
+
+interface GoldenVectorsFile {
+  todayIso: string;
+  scoreCases: GoldenScoreCase[];
+}
+
+function parseArgs(argv: string[]): CliOptions {
+  const targets: string[] = [];
   let keepTmp = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -71,7 +129,7 @@ function parseArgs(argv) {
     } else if (arg === '--keep-tmp') {
       keepTmp = true;
     } else if (arg === '--help' || arg === '-h') {
-      console.log('Usage: node tests/contract/run-contract-suite.mjs --target <name> | --all [--keep-tmp]');
+      console.log('Usage: bun tests/contract/run-contract-suite.ts --target <name> | --all [--keep-tmp]');
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
@@ -80,15 +138,19 @@ function parseArgs(argv) {
   if (targets.length === 0) {
     throw new Error('Specify --target <name> or --all');
   }
+  const typedTargets: BackendTarget[] = [];
   for (const t of targets) {
-    if (!ALL_TARGETS.includes(t)) {
+    if (!(ALL_TARGETS as readonly string[]).includes(t)) {
       throw new Error(`Unsupported target: ${t}. Allowed: ${ALL_TARGETS.join(', ')}`);
     }
+    if (!typedTargets.includes(t as BackendTarget)) {
+      typedTargets.push(t as BackendTarget);
+    }
   }
-  return { targets: [...new Set(targets)], keepTmp };
+  return { targets: typedTargets, keepTmp };
 }
 
-async function getFreePort() {
+async function getFreePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {
     const srv = createNetServer();
     srv.unref();
@@ -101,7 +163,7 @@ async function getFreePort() {
   });
 }
 
-function findFirstMatch(dir, predicate) {
+function findFirstMatch(dir: string, predicate: (name: string) => boolean): string | null {
   if (!existsSync(dir)) return null;
   for (const name of readdirSync(dir)) {
     if (predicate(name)) return join(dir, name);
@@ -109,8 +171,15 @@ function findFirstMatch(dir, predicate) {
   return null;
 }
 
-function resolveLaunchSpec(target, port, dbPath, dataDir, seekBaseUrl, profileDir) {
-  const env = {
+function resolveLaunchSpec(
+  target: BackendTarget,
+  port: number,
+  dbPath: string,
+  dataDir: string,
+  seekBaseUrl: string,
+  profileDir: string,
+): LaunchSpec {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     WORKBENCH_HOST: '127.0.0.1',
     WORKBENCH_PORT: String(port),
@@ -182,12 +251,10 @@ function resolveLaunchSpec(target, port, dbPath, dataDir, seekBaseUrl, profileDi
       if (!existsSync(bin)) throw new Error(`Rust Axum release binary not found at ${bin}`);
       return { cmd: bin, args: [], cwd: REPO_ROOT, env };
     }
-    default:
-      throw new Error(`Unknown target: ${target}`);
   }
 }
 
-async function startMockUpstream() {
+async function startMockUpstream(): Promise<MockUpstream> {
   let scrapeDelayMs = 0;
 
   const seekSingleItem = {
@@ -284,24 +351,28 @@ async function startMockUpstream() {
     res.end('Not found');
   });
 
-  await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
-  const addr = server.address();
+  await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', () => resolveListen()));
+  const addr = server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${addr.port}`;
 
   return {
     baseUrl,
     seekBaseUrl: `${baseUrl}/seek/search`,
     jsonLdUrl: `${baseUrl}/page/jsonld`,
-    setScrapeDelay(ms) {
+    setScrapeDelay(ms: number) {
       scrapeDelayMs = ms;
     },
     close() {
-      return new Promise((resolveClose) => server.close(() => resolveClose()));
+      return new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     },
   };
 }
 
-async function waitForReady(baseUrl, child, logs) {
+async function waitForReady(
+  baseUrl: string,
+  child: ChildProcess,
+  logs: string[],
+): Promise<{ status: string; db: string; runtime: string }> {
   const deadline = Date.now() + 30_000;
   let lastErr = '';
   while (Date.now() < deadline) {
@@ -311,31 +382,36 @@ async function waitForReady(baseUrl, child, logs) {
     try {
       const res = await fetch(`${baseUrl}/health/ready`);
       if (res.status === 200) {
-        return await res.json();
+        return (await res.json()) as { status: string; db: string; runtime: string };
       }
       lastErr = `HTTP ${res.status}`;
     } catch (err) {
-      lastErr = err.message;
+      lastErr = err instanceof Error ? err.message : String(err);
     }
     await new Promise((r) => setTimeout(r, 120));
   }
   throw new Error(`Timed out waiting for /health/ready (${lastErr}).\nLogs:\n${logs.join('')}`);
 }
 
-async function stopProcess(child) {
+async function stopProcess(child: ChildProcess | null | undefined): Promise<void> {
   if (!child || child.exitCode !== null) return;
   child.kill('SIGTERM');
   const exited = await Promise.race([
-    new Promise((r) => child.once('exit', () => r(true))),
-    new Promise((r) => setTimeout(() => r(false), 5000)),
+    new Promise<boolean>((r) => child.once('exit', () => r(true))),
+    new Promise<boolean>((r) => setTimeout(() => r(false), 5000)),
   ]);
   if (!exited && child.exitCode === null) {
     child.kill('SIGKILL');
-    await new Promise((r) => child.once('exit', r));
+    await new Promise<void>((r) => child.once('exit', () => r()));
   }
 }
 
-async function runTargetSuite(target, vectors, upstream, keepTmp) {
+async function runTargetSuite(
+  target: BackendTarget,
+  vectors: GoldenVectorsFile,
+  upstream: MockUpstream,
+  keepTmp: boolean,
+): Promise<void> {
   const workDir = mkdtempSync(join(tmpdir(), `jw-contract-${target}-`));
   const dbPath = join(workDir, 'workbench.db');
   const dataDir = join(workDir, 'data');
@@ -348,7 +424,6 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
 
   writeFileSync(join(profileDir, 'profile.json'), readFileSync(PARITY_PROFILE_PATH, 'utf8'));
 
-  // Create dummy valid PDF bytes for all 3 expected resumes
   for (const rFile of [
     'Resume_Tech.pdf',
     'Resume_IT_Support.pdf',
@@ -357,18 +432,17 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
     writeFileSync(join(resumesDir, rFile), `%PDF-1.4\n% Dummy ${rFile}\n%%EOF\n`);
   }
 
-  // Generate 500-row deterministic SQLite DB with Sydney NW fixture profile locations
-  execFileSync('node', [SEED_SCRIPT, '--count', '500', '--seed', '42', '--today', TODAY_ISO, '--profile', PARITY_PROFILE_PATH, '--out', dbPath], {
+  execFileSync('bun', [SEED_SCRIPT, '--count', '500', '--seed', '42', '--today', TODAY_ISO, '--profile', PARITY_PROFILE_PATH, '--out', dbPath], {
     stdio: 'pipe',
   });
 
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   const spec = resolveLaunchSpec(target, port, dbPath, dataDir, upstream.seekBaseUrl, profileDir);
-  const logs = [];
+  const logs: string[] = [];
   const child = spawn(spec.cmd, spec.args, { cwd: spec.cwd, env: spec.env, stdio: ['ignore', 'pipe', 'pipe'] });
-  child.stdout.on('data', (d) => logs.push(d.toString()));
-  child.stderr.on('data', (d) => logs.push(d.toString()));
+  child.stdout?.on('data', (d: Buffer) => logs.push(d.toString()));
+  child.stderr?.on('data', (d: Buffer) => logs.push(d.toString()));
 
   let passed = false;
   try {
@@ -422,7 +496,7 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify(scoreReq),
     });
     assert.equal(scoreRes.status, 200);
-    const { scored } = await scoreRes.json();
+    const { scored } = (await scoreRes.json()) as { scored: Array<Record<string, unknown>> };
     assert.equal(scored.length, vectors.scoreCases.length);
     for (let i = 0; i < vectors.scoreCases.length; i += 1) {
       const tc = vectors.scoreCases[i];
@@ -452,7 +526,12 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
     // 3. GET /api/jobs filtering, sorting, counts
     const catRes = await fetch(`${baseUrl}/api/jobs?limit=25&offset=0`);
     assert.equal(catRes.status, 200);
-    const cat = await catRes.json();
+    const cat = (await catRes.json()) as {
+      counts: { total: number };
+      jobs: Array<{ rating: number; sector: string; hills: boolean }>;
+      resumes: unknown[];
+      monthApplied: number;
+    };
     assert.equal(cat.counts.total, 500);
     assert.equal(cat.jobs.length, 25);
     assert.equal(cat.resumes.length, 3);
@@ -461,7 +540,10 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
 
     const hillsRes = await fetch(`${baseUrl}/api/jobs?sector=Tech&hills=true&sort=loc&limit=10`);
     assert.equal(hillsRes.status, 200);
-    const hillsCat = await hillsRes.json();
+    const hillsCat = (await hillsRes.json()) as {
+      counts: { total: number };
+      jobs: Array<{ sector: string; hills: boolean }>;
+    };
     assert.equal(hillsCat.counts.total, 500, 'counts.total must stay unfiltered');
     assert.ok(hillsCat.jobs.every((j) => j.sector === 'Tech' && j.hills === true));
 
@@ -472,7 +554,7 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify({ url: 'https://au.seek.com/job/97001122?token=abc' }),
     });
     assert.equal(seekLookup.status, 200);
-    const seekMeta = await seekLookup.json();
+    const seekMeta = (await seekLookup.json()) as Record<string, unknown>;
     assert.equal(seekMeta.fetched, true);
     assert.equal(seekMeta.portal, 'SEEK');
     assert.equal(seekMeta.externalId, '97001122');
@@ -485,7 +567,7 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify({ url: upstream.jsonLdUrl }),
     });
     assert.equal(jsonLdLookup.status, 200);
-    const ldMeta = await jsonLdLookup.json();
+    const ldMeta = (await jsonLdLookup.json()) as Record<string, unknown>;
     assert.equal(ldMeta.fetched, true);
     assert.equal(ldMeta.source, 'json-ld');
     assert.equal(ldMeta.company, 'Acme Corp');
@@ -497,7 +579,7 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify({ url: 'ftp://invalid.example.com/job' }),
     });
     assert.equal(badLookup.status, 400);
-    const badLookupErr = await badLookup.json();
+    const badLookupErr = (await badLookup.json()) as { code: string };
     assert.equal(badLookupErr.code, 'INVALID_URL');
 
     // 5. POST /api/jobs/add + duplicate 409
@@ -520,7 +602,7 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify(addPayload),
     });
     assert.equal(addRes.status, 201);
-    const addedJob = await addRes.json();
+    const addedJob = (await addRes.json()) as { id: string; company: string; locScore: number; hills: boolean };
     assert.equal(addedJob.company, 'Contract Test Co');
     assert.equal(addedJob.locScore, 5);
     assert.equal(addedJob.hills, true);
@@ -531,7 +613,7 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify(addPayload),
     });
     assert.equal(dupRes.status, 409);
-    const dupErr = await dupRes.json();
+    const dupErr = (await dupRes.json()) as { code: string; existingJobId: string };
     assert.equal(dupErr.code, 'DUPLICATE_JOB');
     assert.equal(dupErr.existingJobId, addedJob.id);
 
@@ -552,8 +634,8 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
     upstream.setScrapeDelay(0);
     assert.equal(s1.status, 200);
     assert.equal(s2.status, 409);
-    const s1Body = await s1.json();
-    const s2Body = await s2.json();
+    const s1Body = (await s1.json()) as { status: string; fetchedCount: number; addedCount: number };
+    const s2Body = (await s2.json()) as { code: string };
     assert.equal(s1Body.status, 'succeeded');
     assert.equal(s1Body.fetchedCount, 2);
     assert.equal(s1Body.addedCount, 2);
@@ -565,7 +647,11 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify({ sinceDays: 7, dryRun: false }),
     });
     assert.equal(scrapeRepeat.status, 200);
-    const repeatBody = await scrapeRepeat.json();
+    const repeatBody = (await scrapeRepeat.json()) as {
+      fetchedCount: number;
+      addedCount: number;
+      duplicateCount: number;
+    };
     assert.equal(repeatBody.fetchedCount, 2);
     assert.equal(repeatBody.addedCount, 0);
     assert.equal(repeatBody.duplicateCount, 2);
@@ -577,11 +663,11 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify({ triageStatus: 'Saved' }),
     });
     assert.equal(patchTriage.status, 200);
-    const triageUpdated = await patchTriage.json();
+    const triageUpdated = (await patchTriage.json()) as { id: string; triageStatus: string };
     assert.equal(triageUpdated.id, addedJob.id);
     assert.equal(triageUpdated.triageStatus, 'Saved');
 
-    const stateAfterPatch = await (await fetch(`${baseUrl}/api/state`)).json();
+    const stateAfterPatch = (await (await fetch(`${baseUrl}/api/state`)).json()) as Record<string, string>;
     assert.equal(stateAfterPatch[addedJob.id], 'Saved');
 
     const statePostSingle = await fetch(`${baseUrl}/api/state`, {
@@ -590,7 +676,7 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify({ id: addedJob.id, status: 'Skip' }),
     });
     assert.equal(statePostSingle.status, 200);
-    assert.equal((await statePostSingle.json()).updated, 1);
+    assert.equal(((await statePostSingle.json()) as { updated: number }).updated, 1);
 
     const statePostBatch = await fetch(`${baseUrl}/api/state`, {
       method: 'POST',
@@ -598,7 +684,7 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify({ statuses: { [addedJob.id]: 'Saved' } }),
     });
     assert.equal(statePostBatch.status, 200);
-    assert.equal((await statePostBatch.json()).updated, 1);
+    assert.equal(((await statePostBatch.json()) as { updated: number }).updated, 1);
 
     const intelPut = await fetch(`${baseUrl}/api/jobs/${addedJob.id}/intel`, {
       method: 'PUT',
@@ -612,7 +698,7 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       }),
     });
     assert.equal(intelPut.status, 200);
-    const rescored = await intelPut.json();
+    const rescored = (await intelPut.json()) as { fitScore: number; locScore: number; rating: number };
     assert.equal(rescored.fitScore, 4.9);
     assert.equal(rescored.locScore, 5);
     assert.equal(rescored.rating, 4.9);
@@ -630,42 +716,46 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
 
     const applyRes = await fetch(`${baseUrl}/api/apply`, { method: 'POST', body: applyForm });
     assert.equal(applyRes.status, 201);
-    const appRec = await applyRes.json();
+    const appRec = (await applyRes.json()) as {
+      id: number;
+      jobId: string;
+      evidence: Array<{ sizeBytes: number; sha256: string; href: string }>;
+    };
     assert.equal(appRec.jobId, addedJob.id);
     assert.equal(appRec.evidence.length, 1);
     const ev1 = appRec.evidence[0];
     assert.equal(ev1.sizeBytes, TINY_PNG.length);
     assert.equal(ev1.sha256, createHash('sha256').update(TINY_PNG).digest('hex'));
 
-    // Download evidence
     const evDownload = await fetch(`${baseUrl}${ev1.href}`);
     assert.equal(evDownload.status, 200);
     const evBuf = Buffer.from(await evDownload.arrayBuffer());
     assert.deepEqual(evBuf, TINY_PNG);
 
-    // Upload second evidence via /api/applications/{id}/evidence
     const evForm = new FormData();
     evForm.append('files', new Blob([Buffer.from('%PDF-1.4\n% Receipt\n%%EOF\n')], { type: 'application/pdf' }), 'receipt.pdf');
     const evUpload = await fetch(`${baseUrl}/api/applications/${appRec.id}/evidence`, { method: 'POST', body: evForm });
     assert.equal(evUpload.status, 201);
-    const evUploadBody = await evUpload.json();
+    const evUploadBody = (await evUpload.json()) as { files: Array<{ filename: string }> };
     assert.equal(evUploadBody.files.length, 1);
     assert.ok(evUploadBody.files[0].filename.startsWith('02-'));
 
-    // Oversized > 3 MiB -> 413
     const tooBigForm = new FormData();
     tooBigForm.append('files', new Blob([Buffer.alloc(THREE_MIB + 64, 65)], { type: 'application/pdf' }), 'huge.pdf');
     const tooBigRes = await fetch(`${baseUrl}/api/applications/${appRec.id}/evidence`, { method: 'POST', body: tooBigForm });
     assert.equal(tooBigRes.status, 413);
 
-    // Path traversal / invalid extension -> 400
     const badExtRes = await fetch(`${baseUrl}/api/applications/${appRec.id}/evidence/evil.sh`);
     assert.equal(badExtRes.status, 400);
 
     // 9. GET /api/effort, POST /api/effort-pdf, GET /api/effort-pdf/{filename}
     const effortRes = await fetch(`${baseUrl}/api/effort?from=2026-12-01&to=2026-12-31`);
     assert.equal(effortRes.status, 200);
-    const effort = await effortRes.json();
+    const effort = (await effortRes.json()) as {
+      from: string;
+      to: string;
+      rows: Array<{ num: number; dateBasis: string; evidence: { state: string } }>;
+    };
     assert.equal(effort.from, '2026-12-01');
     assert.equal(effort.to, '2026-12-31');
     const createdRow = effort.rows.find((r) => r.num === appRec.id);
@@ -679,7 +769,12 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       body: JSON.stringify({ from: '2026-12-01', to: '2026-12-31', listOnly: false }),
     });
     assert.equal(pdfCompileRes.status, 200);
-    const pdfMeta = await pdfCompileRes.json();
+    const pdfMeta = (await pdfCompileRes.json()) as {
+      filename: string;
+      sizeBytes: number;
+      underLimit: boolean;
+      downloadUrl: string;
+    };
     assert.ok(pdfMeta.filename.startsWith('job-search-effort-'));
     assert.ok(pdfMeta.sizeBytes > 100 && pdfMeta.sizeBytes < THREE_MIB);
     assert.equal(pdfMeta.underLimit, true);
@@ -698,7 +793,10 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
 
     const profRes = await fetch(`${baseUrl}/api/profile`);
     assert.equal(profRes.status, 200);
-    const profBody = await profRes.json();
+    const profBody = (await profRes.json()) as {
+      profileId: string;
+      locationLabels: { homeLabel: string };
+    };
     assert.equal(profBody.profileId, 'sydney-nw-fixture');
     assert.equal(profBody.locationLabels.homeLabel, 'Hills');
 
@@ -712,11 +810,17 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
       }),
     });
     assert.equal(putSetRes.status, 200);
-    const updatedProf = await putSetRes.json();
+    const updatedProf = (await putSetRes.json()) as {
+      candidate: { fullName: string };
+      locationLabels: { homeLabel: string };
+    };
     assert.equal(updatedProf.candidate.fullName, 'Jordan Override');
     assert.equal(updatedProf.locationLabels.homeLabel, 'NW Metro');
 
-    const refetchProf = await (await fetch(`${baseUrl}/api/profile`)).json();
+    const refetchProf = (await (await fetch(`${baseUrl}/api/profile`)).json()) as {
+      candidate: { fullName: string };
+      locationLabels: { homeLabel: string };
+    };
     assert.equal(refetchProf.candidate.fullName, 'Jordan Override');
     assert.equal(refetchProf.locationLabels.homeLabel, 'NW Metro');
 
@@ -735,7 +839,8 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
     passed = true;
     console.log(`PASS ${target}: all 19 OpenAPI endpoints & 20 scoreCases parity verified`);
   } catch (err) {
-    console.error(`FAIL ${target}: ${err.stack || err.message}`);
+    const errDetail = err instanceof Error ? (err.stack || err.message) : String(err);
+    console.error(`FAIL ${target}: ${errDetail}`);
     if (logs.length > 0) {
       console.error(`--- ${target} process output (tail) ---\n${logs.join('').slice(-3000)}`);
     }
@@ -750,9 +855,9 @@ async function runTargetSuite(target, vectors, upstream, keepTmp) {
   }
 }
 
-async function main() {
+async function main(): Promise<void> {
   const { targets, keepTmp } = parseArgs(process.argv.slice(2));
-  const vectors = JSON.parse(readFileSync(VECTORS_PATH, 'utf8'));
+  const vectors = JSON.parse(readFileSync(VECTORS_PATH, 'utf8')) as GoldenVectorsFile;
   const upstream = await startMockUpstream();
 
   let failures = 0;
@@ -775,4 +880,4 @@ async function main() {
   console.log(`\nContract suite PASSED (${targets.length}/${targets.length} targets passed)`);
 }
 
-main();
+void main();

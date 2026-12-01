@@ -1,8 +1,8 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
- * Extract golden parity test vectors directly from career-ops/data/workbench/parser.mjs
- * (read-only). Generates contracts/fixtures/scoring-vectors.json so Java, Node, and Bun
- * implementations verify exact floating-point and classification parity.
+ * Extract golden parity test vectors from an external parser module
+ * (read-only). Generates `contracts/fixtures/scoring-vectors.json` so Java,
+ * TypeScript, and Rust implementations verify exact scoring & classification parity.
  */
 
 import { writeFileSync } from 'node:fs';
@@ -13,20 +13,60 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../..');
 const CAREER_OPS_PARSER = process.env.CAREER_OPS_PARSER_PATH;
 if (!CAREER_OPS_PARSER) {
-  console.error('Set CAREER_OPS_PARSER_PATH to the parser.mjs module path before running extract_golden_vectors.mjs');
+  console.error('Set CAREER_OPS_PARSER_PATH to the parser module path before running extract_golden_vectors.ts');
   process.exit(1);
 }
 const OUT_PATH = join(REPO_ROOT, 'contracts/fixtures/scoring-vectors.json');
 const TODAY_ISO = '2026-12-01';
+
+interface GoldenJdInfo {
+  salaryLabel?: string;
+  teaser?: string;
+  bulletPoints?: string[];
+  classification?: string;
+  subclassification?: string;
+  workArrangement?: string;
+  locationLabel?: string;
+  resolvedLocation?: string;
+  fitScore?: number;
+  jdSummary?: string;
+  closed?: boolean;
+  licenceRisk?: boolean;
+}
+
+interface GoldenEntry {
+  url: string;
+  portal: string;
+  seekId: string | null;
+  company: string;
+  role: string;
+  location: string;
+  workType: string;
+  posted: string;
+  closes: string;
+  rawMeta: string;
+}
+
+interface ExternalParserModule {
+  normalizeSeekUrl(url: string): unknown;
+  scoreLocation(rawLocation: string, role: string, jdInfo: GoldenJdInfo): unknown;
+  classifyAndScore(entry: GoldenEntry, todayIso: string, jdInfo: GoldenJdInfo): unknown;
+  buildJobsCatalog(
+    pipelineMd: string,
+    trackerMd: string,
+    todayIso: string,
+    opts: { jdIntel: unknown },
+  ): { jobs: unknown[] };
+}
 
 const {
   normalizeSeekUrl,
   scoreLocation,
   classifyAndScore,
   buildJobsCatalog,
-} = await import(pathToFileURL(CAREER_OPS_PARSER).href);
+} = (await import(pathToFileURL(CAREER_OPS_PARSER).href)) as ExternalParserModule;
 
-const urlCases = [
+const urlCases: readonly string[] = [
   'https://au.seek.com/job/96128691?token=1~abc&tracking=PAC',
   'https://www.seek.com.au/job/95257509',
   'https://sg.jobstreet.com/job/92996157',
@@ -36,7 +76,7 @@ const urlCases = [
   'https://careers.example.com/roles/graduate-engineer',
 ];
 
-const locationCases = [
+const locationCases: ReadonlyArray<{ id: string; rawLocation: string; role: string; jdInfo: GoldenJdInfo }> = [
   { id: 'loc-50-rouse-hill', rawLocation: 'Rouse Hill, Sydney NSW', role: 'IT Support', jdInfo: {} },
   { id: 'loc-50-macquarie-park', rawLocation: 'Sydney NSW', role: 'Graduate Engineer', jdInfo: { teaser: 'Based in Macquarie Park next to Metro.' } },
   { id: 'loc-48-north-sydney', rawLocation: 'North Sydney, NSW', role: 'Junior Developer', jdInfo: {} },
@@ -62,7 +102,7 @@ const locationCases = [
   { id: 'loc-override', rawLocation: 'Sydney NSW', role: 'Grad', jdInfo: { resolvedLocation: 'Chatswood, NSW' } },
 ];
 
-const scoreCases = [
+const scoreCases: ReadonlyArray<{ id: string; entry: GoldenEntry; jdInfo: GoldenJdInfo }> = [
   {
     id: 'fit-override-evaluated',
     entry: {
@@ -425,7 +465,7 @@ const catalogJdIntel = {
 
 const out = {
   schemaVersion: 1,
-  generatedFrom: 'career-ops/data/workbench/parser.mjs',
+  generatedFrom: 'external-parser',
   todayIso: TODAY_ISO,
   urlCases: urlCases.map((input) => ({
     input,
@@ -447,8 +487,8 @@ const out = {
   },
 };
 
-writeFileSync(OUT_PATH, JSON.stringify(out, null, 2) + '\n', 'utf8');
+writeFileSync(OUT_PATH, `${JSON.stringify(out, null, 2)}\n`, 'utf8');
 console.log(
   `Wrote ${OUT_PATH}: ${out.urlCases.length} urlCases, ${out.locationCases.length} locationCases, ` +
-  `${out.scoreCases.length} scoreCases, ${out.catalogCase.expected.jobs.length} catalog jobs`,
+    `${out.scoreCases.length} scoreCases, ${out.catalogCase.expected.jobs.length} catalog jobs`,
 );

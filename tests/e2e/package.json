@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:matrix": "node run-e2e-matrix.mjs"
+    "test:matrix": "bun run-e2e-matrix.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1"

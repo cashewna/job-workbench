@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Reproducible frontend benchmark runner across all 3 job-workbench UIs:
  *   react (React 19.3.1), solid (SolidJS 2.0.4), angular (Angular 22.3.x)
@@ -13,7 +13,8 @@
  *      - CDP JSHeapUsedSize, JSHeapTotalSize, Nodes, ScriptDuration
  */
 
-import { execFileSync, spawn } from 'node:child_process';
+import { chromium, type Browser } from '@playwright/test';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -25,8 +26,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
-import { createServer as createNetServer } from 'node:net';
-import { createRequire } from 'node:module';
+import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import os from 'node:os';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,14 +34,37 @@ import { gzipSync } from 'node:zlib';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..');
-const SEED_SCRIPT = join(REPO_ROOT, 'db/seed/generate_dataset.mjs');
+const SEED_SCRIPT = join(REPO_ROOT, 'db/seed/generate_dataset.ts');
 const TODAY_ISO = '2026-12-01';
-const ALL_FRONTENDS = ['react', 'solid', 'angular'];
+const ALL_FRONTENDS = ['react', 'solid', 'angular'] as const;
 
-const require = createRequire(join(REPO_ROOT, 'tests/e2e/package.json'));
-const { chromium } = require('@playwright/test');
+type FrontendKey = (typeof ALL_FRONTENDS)[number];
 
-const MIME_TYPES = {
+interface FrontendBenchCliOptions {
+  frontends: FrontendKey[];
+  runs: number;
+  outPath: string;
+}
+
+interface StatSummary {
+  count: number;
+  min: number | null;
+  median: number | null;
+  mean: number | null;
+  max: number | null;
+  samples: Array<number | null>;
+}
+
+interface FileSizeEntry {
+  path: string;
+  kind: 'js' | 'css' | 'html' | 'other';
+  rawBytes: number;
+  gzipBytes: number;
+  rawKiB: number | null;
+  gzipKiB: number | null;
+}
+
+const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -52,8 +75,8 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
-function parseArgs(argv) {
-  const opts = {
+function parseArgs(argv: string[]): FrontendBenchCliOptions {
+  const opts: FrontendBenchCliOptions = {
     frontends: [...ALL_FRONTENDS],
     runs: 5,
     outPath: join(__dirname, 'results/frontends-summary.json'),
@@ -61,34 +84,35 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--frontends' && i + 1 < argv.length) {
-      opts.frontends = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
+      const parsed = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
+      for (const f of parsed) {
+        if (!(ALL_FRONTENDS as readonly string[]).includes(f)) {
+          throw new Error(`Unsupported frontend: ${f}. Allowed: ${ALL_FRONTENDS.join(', ')}`);
+        }
+      }
+      opts.frontends = parsed as FrontendKey[];
     } else if (arg === '--runs' && i + 1 < argv.length) {
       opts.runs = Number(argv[++i]);
     } else if (arg === '--out' && i + 1 < argv.length) {
       opts.outPath = resolve(REPO_ROOT, argv[++i]);
     } else if (arg === '--help' || arg === '-h') {
-      console.log('Usage: node benchmarks/run-frontends.mjs [--frontends react,solid,angular] [--runs 5] [--out path]');
+      console.log('Usage: bun benchmarks/run-frontends.ts [--frontends react,solid,angular] [--runs 5] [--out path]');
       process.exit(0);
     } else {
       throw new Error(`Unknown or incomplete argument: ${arg}`);
-    }
-  }
-  for (const f of opts.frontends) {
-    if (!ALL_FRONTENDS.includes(f)) {
-      throw new Error(`Unsupported frontend: ${f}. Allowed: ${ALL_FRONTENDS.join(', ')}`);
     }
   }
   if (!Number.isInteger(opts.runs) || opts.runs < 1) throw new Error('--runs must be >= 1');
   return opts;
 }
 
-function round(n, digits = 2) {
+function round(n: number | null | undefined, digits = 2): number | null {
   if (n === null || n === undefined || !Number.isFinite(n)) return null;
   const factor = 10 ** digits;
   return Math.round(n * factor) / factor;
 }
 
-function summarizeNumbers(values) {
+function summarizeNumbers(values: number[]): StatSummary {
   if (!values || values.length === 0) {
     return { count: 0, min: null, median: null, mean: null, max: null, samples: [] };
   }
@@ -106,15 +130,14 @@ function summarizeNumbers(values) {
   };
 }
 
-function resolveDistDir(frontend) {
+function resolveDistDir(frontend: FrontendKey): string {
   if (frontend === 'react') return join(REPO_ROOT, 'frontends/react-app/dist');
   if (frontend === 'solid') return join(REPO_ROOT, 'frontends/solid-app/dist');
-  if (frontend === 'angular') return join(REPO_ROOT, 'frontends/angular-app/dist/browser');
-  throw new Error(`Unknown frontend: ${frontend}`);
+  return join(REPO_ROOT, 'frontends/angular-app/dist/browser');
 }
 
-function walkFiles(dir) {
-  const out = [];
+function walkFiles(dir: string): string[] {
+  const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) out.push(...walkFiles(full));
@@ -123,30 +146,29 @@ function walkFiles(dir) {
   return out.sort();
 }
 
-function measureBundle(frontend) {
+function measureBundle(frontend: FrontendKey) {
   const distDir = resolveDistDir(frontend);
   if (!existsSync(join(distDir, 'index.html'))) {
     throw new Error(`Missing production build at ${distDir}. Run npm run build:frontends first.`);
   }
 
-  const groups = {
+  const groups: Record<'js' | 'css' | 'html' | 'other', { rawBytes: number; gzipBytes: number; files: number }> = {
     js: { rawBytes: 0, gzipBytes: 0, files: 0 },
     css: { rawBytes: 0, gzipBytes: 0, files: 0 },
     html: { rawBytes: 0, gzipBytes: 0, files: 0 },
     other: { rawBytes: 0, gzipBytes: 0, files: 0 },
   };
-  const files = [];
+  const files: FileSizeEntry[] = [];
 
   for (const filePath of walkFiles(distDir)) {
     const ext = extname(filePath).toLowerCase();
-    // Skip pre-compressed sidecar files or sourcemaps if any exist
     if (ext === '.map' || ext === '.gz' || ext === '.br') continue;
     const buf = readFileSync(filePath);
     const rawBytes = buf.length;
     const gzipBytes = gzipSync(buf, { level: 9 }).length;
     const rel = relative(distDir, filePath);
 
-    let bucket = 'other';
+    let bucket: 'js' | 'css' | 'html' | 'other' = 'other';
     if (ext === '.js' || ext === '.mjs') bucket = 'js';
     else if (ext === '.css') bucket = 'css';
     else if (ext === '.html') bucket = 'html';
@@ -183,7 +205,7 @@ function measureBundle(frontend) {
   };
 }
 
-async function getFreePort() {
+async function getFreePort(): Promise<number> {
   return new Promise((resolvePort, reject) => {
     const srv = createNetServer();
     srv.unref();
@@ -196,7 +218,7 @@ async function getFreePort() {
   });
 }
 
-async function startStaticServer(rootDir) {
+async function startStaticServer(rootDir: string): Promise<{ url: string; close: () => Promise<void> }> {
   const server = createServer((req, res) => {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
     const rel = reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname.replace(/^\/+/, '');
@@ -212,15 +234,15 @@ async function startStaticServer(rootDir) {
     });
     res.end(readFileSync(safePath));
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const port = server.address().port;
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const port = (server.address() as AddressInfo).port;
   return {
     url: `http://127.0.0.1:${port}`,
-    close: () => new Promise((r) => server.close(() => r())),
+    close: () => new Promise<void>((r) => server.close(() => r())),
   };
 }
 
-async function waitForReady(baseUrl, child, logs) {
+async function waitForReady(baseUrl: string, child: ChildProcess, logs: string[]): Promise<void> {
   const deadline = Date.now() + 20_000;
   let lastErr = '';
   while (Date.now() < deadline) {
@@ -235,42 +257,46 @@ async function waitForReady(baseUrl, child, logs) {
       }
       lastErr = `HTTP ${res.status}`;
     } catch (err) {
-      lastErr = err.message;
+      lastErr = err instanceof Error ? err.message : String(err);
     }
     await new Promise((r) => setTimeout(r, 50));
   }
   throw new Error(`Timed out waiting for ${baseUrl}/health/ready (${lastErr}).\n${logs.join('')}`);
 }
 
-async function stopProcess(child) {
+async function stopProcess(child: ChildProcess | null | undefined): Promise<void> {
   if (!child || child.exitCode !== null) return;
   child.kill('SIGTERM');
   const exited = await Promise.race([
-    new Promise((r) => child.once('exit', () => r(true))),
-    new Promise((r) => setTimeout(() => r(false), 5000)),
+    new Promise<boolean>((r) => child.once('exit', () => r(true))),
+    new Promise<boolean>((r) => setTimeout(() => r(false), 5000)),
   ]);
   if (!exited && child.exitCode === null) {
     child.kill('SIGKILL');
-    await new Promise((r) => child.once('exit', r));
+    await new Promise<void>((r) => child.once('exit', () => r()));
   }
 }
 
-async function measureFrontendRuntime(browser, frontend, apiBaseUrl, runs) {
+async function measureFrontendRuntime(
+  browser: Browser,
+  frontend: FrontendKey,
+  apiBaseUrl: string,
+  runs: number,
+) {
   const feServer = await startStaticServer(resolveDistDir(frontend));
   const url = `${feServer.url}/?api=${encodeURIComponent(apiBaseUrl)}`;
 
-  const fcpSamples = [];
-  const dclSamples = [];
-  const mountSamples = [];
-  const filterUpdateSamples = [];
-  const resetFiltersSamples = [];
-  const heapUsedSamples = [];
-  const heapTotalSamples = [];
-  const domNodesSamples = [];
-  const scriptDurationSamples = [];
+  const fcpSamples: number[] = [];
+  const dclSamples: number[] = [];
+  const mountSamples: number[] = [];
+  const filterUpdateSamples: number[] = [];
+  const resetFiltersSamples: number[] = [];
+  const heapUsedSamples: number[] = [];
+  const heapTotalSamples: number[] = [];
+  const domNodesSamples: number[] = [];
+  const scriptDurationSamples: number[] = [];
 
   try {
-    // Warmup run (discarded so JIT/filesystem cache inside Chromium/backend is steady)
     {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const page = await context.newPage();
@@ -293,20 +319,19 @@ async function measureFrontendRuntime(browser, frontend, apiBaseUrl, runs) {
           null,
           { timeout: 15_000 },
         );
-        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
         const catalogMountMs = performance.now() - navStart;
 
         const paintInfo = await page.evaluate(() => {
           const paints = performance.getEntriesByType('paint');
           const fcp = paints.find((p) => p.name === 'first-contentful-paint');
-          const nav = performance.getEntriesByType('navigation')[0];
+          const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
           return {
             fcpMs: fcp ? fcp.startTime : null,
             domContentLoadedMs: nav ? nav.domContentLoadedEventEnd : null,
           };
         });
 
-        // Measure sector filter round-trip + DOM update
         const filterBtn = page.getByTestId('filter-sector-Tech');
         const tFilterStart = performance.now();
         const filterRespPromise = page.waitForResponse(
@@ -317,15 +342,14 @@ async function measureFrontendRuntime(browser, frontend, apiBaseUrl, runs) {
         await page.waitForFunction(
           () => {
             const btn = document.querySelector('[data-testid="filter-sector-Tech"]');
-            return btn && btn.classList.contains('btn-active');
+            return Boolean(btn && btn.classList.contains('btn-active'));
           },
           null,
           { timeout: 10_000 },
         );
-        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
         const filterUpdateMs = performance.now() - tFilterStart;
 
-        // Measure filter reset back to 50 cards
         const resetBtn = page.getByTestId('btn-reset-filters');
         const tResetStart = performance.now();
         const resetRespPromise = page.waitForResponse(
@@ -338,10 +362,12 @@ async function measureFrontendRuntime(browser, frontend, apiBaseUrl, runs) {
           null,
           { timeout: 10_000 },
         );
-        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
         const resetFiltersMs = performance.now() - tResetStart;
 
-        const cdpPerf = await cdp.send('Performance.getMetrics');
+        const cdpPerf = (await cdp.send('Performance.getMetrics')) as {
+          metrics: Array<{ name: string; value: number }>;
+        };
         const metricMap = Object.fromEntries(cdpPerf.metrics.map((m) => [m.name, m.value]));
 
         if (paintInfo.fcpMs !== null) fcpSamples.push(paintInfo.fcpMs);
@@ -383,7 +409,7 @@ async function measureFrontendRuntime(browser, frontend, apiBaseUrl, runs) {
   };
 }
 
-async function main() {
+async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
   mkdirSync(dirname(opts.outPath), { recursive: true });
 
@@ -401,13 +427,13 @@ async function main() {
     writeFileSync(join(dataDir, 'resumes', rFile), `%PDF-1.4\n% ${rFile}\n%%EOF\n`);
   }
 
-  execFileSync('node', [SEED_SCRIPT, '--count', '500', '--seed', '42', '--today', TODAY_ISO, '--out', dbPath], {
+  execFileSync('bun', [SEED_SCRIPT, '--count', '500', '--seed', '42', '--today', TODAY_ISO, '--out', dbPath], {
     stdio: 'pipe',
   });
 
   const apiPort = await getFreePort();
   const apiUrl = `http://127.0.0.1:${apiPort}`;
-  const logs = [];
+  const logs: string[] = [];
   const backendProc = spawn(
     'node',
     ['--experimental-strip-types', join(REPO_ROOT, 'backends/ts-hono-app/src/node-server.ts')],
@@ -427,10 +453,10 @@ async function main() {
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
-  backendProc.stdout.on('data', (d) => logs.push(d.toString()));
-  backendProc.stderr.on('data', (d) => logs.push(d.toString()));
+  backendProc.stdout?.on('data', (d: Buffer) => logs.push(d.toString()));
+  backendProc.stderr?.on('data', (d: Buffer) => logs.push(d.toString()));
 
-  let browser;
+  let browser: Browser | undefined;
   try {
     await waitForReady(apiUrl, backendProc, logs);
 
@@ -442,7 +468,7 @@ async function main() {
     });
     const chromiumVersion = browser.version();
 
-    const frontends = {};
+    const frontends: Record<string, unknown> = {};
     for (const fe of opts.frontends) {
       console.log(`\n=== Benchmarking frontend: ${fe} ===`);
       const bundle = measureBundle(fe);

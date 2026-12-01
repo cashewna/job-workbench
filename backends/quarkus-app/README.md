@@ -75,7 +75,7 @@ Mapped in [`src/main/resources/application.properties`](src/main/resources/appli
 mvn -f backends/pom.xml -pl core-domain,quarkus-app test
 
 # Shared OpenAPI contract + scoring-vector parity suite (from repo root)
-node tests/contract/run-contract-suite.mjs --target quarkus-jvm --target quarkus-native
+bun tests/contract/run-contract-suite.ts --target quarkus-jvm --target quarkus-native
 ```
 
 ---

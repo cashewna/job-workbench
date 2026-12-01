@@ -1,11 +1,11 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Deterministic SQLite benchmark dataset generator for job-workbench.
- * Uses Node 26 built-in `node:sqlite` (zero npm dependencies) and shares
+ * Uses built-in `node:sqlite` (zero external dependencies) and shares
  * `db/migrations/V*.sql` across all 7 backend targets.
  *
  * Usage:
- *   node db/seed/generate_dataset.mjs --count <500|1000|2000> --out <path.db> [--seed 42] [--today 2026-12-01] [--profile <profile.json>]
+ *   bun db/seed/generate_dataset.ts --count <500|1000|2000> --out <path.db> [--seed 42] [--today 2026-12-01] [--profile <profile.json>]
  */
 
 import { createHash } from 'node:crypto';
@@ -18,8 +18,16 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../..');
 const MIGRATIONS_DIR = join(REPO_ROOT, 'db/migrations');
 
-function parseArgs(argv) {
-  const out = { count: 500, seed: 42, today: '2026-12-01', outPath: '', profilePath: '' };
+interface CliOptions {
+  count: number;
+  seed: number;
+  today: string;
+  outPath: string;
+  profilePath: string;
+}
+
+function parseArgs(argv: string[]): CliOptions {
+  const out: CliOptions = { count: 500, seed: 42, today: '2026-12-01', outPath: '', profilePath: '' };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--count' && i + 1 < argv.length) out.count = Number(argv[++i]);
@@ -28,7 +36,7 @@ function parseArgs(argv) {
     else if (a === '--today' && i + 1 < argv.length) out.today = String(argv[++i]);
     else if (a === '--profile' && i + 1 < argv.length) out.profilePath = String(argv[++i]);
     else if (a === '--help' || a === '-h') {
-      console.log('Usage: node db/seed/generate_dataset.mjs --count <N> --out <path.db> [--seed 42] [--today 2026-12-01] [--profile <profile.json>]');
+      console.log('Usage: bun db/seed/generate_dataset.ts --count <N> --out <path.db> [--seed 42] [--today 2026-12-01] [--profile <profile.json>]');
       process.exit(0);
     } else {
       throw new Error(`Unknown or incomplete argument: ${a}`);
@@ -42,9 +50,9 @@ function parseArgs(argv) {
 }
 
 /** Deterministic Mulberry32 PRNG */
-function mulberry32(seed) {
+function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
-  return function next() {
+  return function next(): number {
     a |= 0;
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -53,16 +61,16 @@ function mulberry32(seed) {
   };
 }
 
-function pick(rng, list) {
+function pick<T>(rng: () => number, list: readonly T[]): T {
   return list[Math.floor(rng() * list.length)];
 }
 
-function addDays(isoDate, deltaDays) {
+function addDays(isoDate: string, deltaDays: number): string {
   const ms = Date.parse(`${isoDate}T00:00:00Z`) + deltaDays * 86400000;
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-const COMPANIES = [
+const COMPANIES: readonly string[] = [
   'Northstar Systems', 'Atlassian', 'Canva', 'Acme Cloud', 'Pacific Bank',
   'SafetyCulture', 'WiseTech Global', 'Telstra Purple', 'Optus', 'JB Hi-Fi',
   'Metro Municipal Council', 'Regional City Council', 'Kmart Retail', 'Hardware Supply Co',
@@ -72,7 +80,7 @@ const COMPANIES = [
   'Suncorp Group', 'Cochlear', 'ResMed', 'Broadband Net', 'MYOB',
 ];
 
-const TECH_ROLES = [
+const TECH_ROLES: readonly string[] = [
   'Graduate Software Engineer', 'Junior Java Developer', 'IT Support Officer',
   'Service Desk Analyst', 'Desktop Support Technician', 'Junior DevOps Engineer',
   'Junior Linux Systems Administrator', 'Application Support Analyst',
@@ -80,50 +88,50 @@ const TECH_ROLES = [
   'Level 1 Support Analyst', 'Junior Full Stack Developer',
 ];
 
-const ADMIN_ROLES = [
+const ADMIN_ROLES: readonly string[] = [
   'Administration Officer', 'Junior Office Coordinator', 'Data Entry Assistant',
   'Receptionist & Client Support', 'Project Coordinator', 'Workplace Coordinator',
   'Client Support Representative', 'Business Support Officer',
 ];
 
-const RETAIL_ROLES = [
+const RETAIL_ROLES: readonly string[] = [
   'Retail Sales Assistant', 'Sales Associate', 'Electronics Team Member',
   'Customer Service Representative', 'Retail Consultant', 'Store Seasonal Team Member',
 ];
 
-const GENERIC_LOCAL_LOCATIONS = [
+const GENERIC_LOCAL_LOCATIONS: readonly string[] = [
   'Northside, Metro City', 'Tech Park, Metro City', 'Innovation Hub, Metro City',
   'Greenway, Metro City', 'Hillview, Metro City', 'Ridgecrest, Metro City',
 ];
 
-const GENERIC_TRANSIT_LOCATIONS = [
+const GENERIC_TRANSIT_LOCATIONS: readonly string[] = [
   'Central District, Metro City', 'Downtown, Metro City', 'Harborfront, Metro City',
   'Civic Center, Metro City', 'Westgate, Metro City', 'Midtown, Metro City',
   'Riverside, Metro City', 'Metro City', 'Oakwood, Metro City',
 ];
 
-const GENERIC_OUTER_LOCATIONS = [
+const GENERIC_OUTER_LOCATIONS: readonly string[] = [
   'Southbay, Metro City', 'Eastside, Metro City', 'Airport Industrial, Metro City',
   'Outer Logistics Park, Metro City', 'Far West Depot, Metro City',
 ];
 
-const SYDNEY_LOCAL_LOCATIONS = [
+const SYDNEY_LOCAL_LOCATIONS: readonly string[] = [
   'Kellyville, NSW', 'Castle Hill, NSW', 'Norwest, NSW',
   'Bella Vista, NSW', 'Macquarie Park, NSW', 'Chatswood, NSW', 'Epping, NSW',
 ];
 
-const SYDNEY_TRANSIT_LOCATIONS = [
+const SYDNEY_TRANSIT_LOCATIONS: readonly string[] = [
   'Sydney CBD, NSW', 'North Sydney, NSW', 'Parramatta, NSW',
   'Surry Hills, NSW', 'Barangaroo, NSW', 'St Leonards, NSW',
   'Rhodes, NSW', 'Sydney NSW', 'Blacktown, NSW', 'Pyrmont, NSW',
 ];
 
-const SYDNEY_OUTER_LOCATIONS = [
+const SYDNEY_OUTER_LOCATIONS: readonly string[] = [
   'Penrith, NSW', 'Eastern Creek, NSW', 'Liverpool, NSW',
   'Wetherill park, NSW', 'Dural, NSW', 'Brookvale, NSW',
 ];
 
-const TECH_TEASERS = [
+const TECH_TEASERS: readonly string[] = [
   'Structured graduate engineering rotation across backend APIs, Linux and SQL.',
   'Level 1 IT support across Windows, macOS, Linux desktops and cloud identity.',
   'Entry-level software and DevOps role - graduates encouraged to apply.',
@@ -133,7 +141,7 @@ const TECH_TEASERS = [
   'Requires 5+ years commercial experience with SAP S/4HANA and enterprise migrations.',
 ];
 
-const SALARIES = [
+const SALARIES: readonly string[] = [
   '', '', '', '$70k - $85k + super', '$75,000 - $90,000', '$65k - $75k',
   '$85k - $105k pkg', '$120k - $140k + super', '$32 - $36 per hour', '$600 p.d.',
 ];
@@ -144,7 +152,7 @@ let companySuffix = ' Group';
 if (profilePath) {
   const absProf = resolve(process.cwd(), profilePath);
   if (existsSync(absProf)) {
-    const prof = JSON.parse(readFileSync(absProf, 'utf8'));
+    const prof = JSON.parse(readFileSync(absProf, 'utf8')) as { location?: { defaultLocation?: string } };
     if (String(prof?.location?.defaultLocation || '').includes('Sydney')) {
       useSydneyLocations = true;
       companySuffix = ' NSW';
@@ -216,7 +224,6 @@ let appCounter = 0;
 db.exec('BEGIN;');
 try {
   for (let i = 0; i < count; i += 1) {
-    // Sector distribution: 58% Tech, 26% Office Admin, 16% Retail
     const sectorRoll = rng();
     const sector = sectorRoll < 0.58 ? 'Tech' : sectorRoll < 0.84 ? 'Office Admin' : 'Retail';
     const role = sector === 'Tech'
@@ -226,7 +233,6 @@ try {
         : pick(rng, RETAIL_ROLES);
     const company = COMPANIES[i % COMPANIES.length] + (i >= COMPANIES.length * 4 ? companySuffix : '');
 
-    // Location distribution: 10% Local/Hills, 75% Transit/Metro, 15% Outer
     const locRoll = rng();
     const locationRaw = locRoll < 0.10
       ? pick(rng, LOCAL_LOCATIONS)
@@ -234,13 +240,12 @@ try {
         ? pick(rng, TRANSIT_LOCATIONS)
         : pick(rng, OUTER_LOCATIONS);
 
-    // Portal distribution: 75% SEEK, 12% Workforce AU, 10% LinkedIn, 3% ATS/Other
     const portalRoll = rng();
-    let portal;
-    let label;
-    let externalId;
-    let canonicalUrl;
-    let jobId;
+    let portal: string;
+    let label: string;
+    let externalId: string | null;
+    let canonicalUrl: string;
+    let jobId: string;
     if (portalRoll < 0.75) {
       const seekId = String(95000000 + i * 17 + Math.floor(rng() * 10));
       portal = 'SEEK';
@@ -282,7 +287,6 @@ try {
           ? 'Contract / Temp'
           : 'Full time';
 
-    // Fresh (~75%) vs older (~25%), urgent (~3%)
     const isFresh = rng() < 0.75;
     const isUrgent = rng() < 0.03;
     const postedDate = isFresh
@@ -309,14 +313,13 @@ try {
       insertLink.run(jobId, 'Workforce AU', 'Workforce AU', altWfa, nowIso);
     }
 
-    // Attach realistic job_intel for ~80% of jobs
     if (rng() < 0.80) {
       const salaryLabel = pick(rng, SALARIES);
       const teaser = sector === 'Tech'
         ? pick(rng, TECH_TEASERS)
         : `Support daily ${sector.toLowerCase()} operations for ${company} near ${locationRaw}.`;
       const bullets = JSON.stringify([
-        `Flexible hybrid options where applicable`,
+        'Flexible hybrid options where applicable',
         `Join a collaborative team in ${locationRaw}`,
       ]);
       const classification = sector === 'Tech'
@@ -338,7 +341,6 @@ try {
       );
     }
 
-    // Create applications (~12% of jobs) with status_events and evidence_files
     if (rng() < 0.12) {
       appCounter += 1;
       const appliedDate = addDays(today, -Math.floor(rng() * 25));
