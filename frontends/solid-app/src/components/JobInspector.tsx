@@ -143,7 +143,7 @@ export function JobInspector(props: JobInspectorProps) {
                         )}
                       </Show>
                     </h2>
-                    <div class="insp-sub insp-sub-row">
+                    <div class="insp-sub insp-sub-primary">
                       <strong>{job().company}</strong>
                       <span class="meta-sep" aria-hidden="true">·</span>
                       <span>{job().location}</span>
@@ -153,23 +153,20 @@ export function JobInspector(props: JobInspectorProps) {
                       <Show when={!job().hills && job().metroCbd}>
                         <span class="badge">{props.metroLabel}</span>
                       </Show>
-                      <Show when={job().salary}>
-                        {(s) => (
-                          <>
-                            <span class="meta-sep" aria-hidden="true">·</span>
-                            <span>{s()}</span>
-                          </>
-                        )}
-                      </Show>
-                      <Show when={job().workType}>
-                        {(w) => (
-                          <>
-                            <span class="meta-sep" aria-hidden="true">·</span>
-                            <span>{w()}</span>
-                          </>
-                        )}
-                      </Show>
                     </div>
+                    <Show when={job().salary || job().workType}>
+                      <div class="insp-sub-secondary">
+                        <Show when={job().salary}>
+                          {(s) => <span class="meta-pay">{s()}</span>}
+                        </Show>
+                        <Show when={job().salary && job().workType}>
+                          <span class="meta-sep" aria-hidden="true">·</span>
+                        </Show>
+                        <Show when={job().workType}>
+                          {(w) => <span>{w()}</span>}
+                        </Show>
+                      </div>
+                    </Show>
                   </div>
                   <Show when={primaryLink()}>
                     {(href) => (
@@ -321,7 +318,7 @@ export function JobInspector(props: JobInspectorProps) {
 
                     <Show when={qsDocView() === 'coverLetter'}>
                       <div class="field insp-editor-field">
-                        <label for="insp-cover-letter">Cover Letter</label>
+                        <label for="insp-cover-letter" class="sr-only">Cover Letter</label>
                         <textarea
                           id="insp-cover-letter"
                           class="insp-textarea-fill"

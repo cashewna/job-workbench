@@ -367,7 +367,7 @@ export function App() {
           data-testid="btn-command-palette"
           onClick={() => setShowCommandPalette(true)}
         >
-          <span class="cmd-trigger-text">Jump to job or command…</span>
+          <span class="cmd-trigger-text">Jump or command…</span>
           <span class="kbd">⌘K</span>
         </button>
 
@@ -517,7 +517,7 @@ export function App() {
               ref={searchInputRef}
               type="search"
               class="input search-input"
-              placeholder="Search role, company, suburb (/)"
+              placeholder="Search jobs (/)"
               data-testid="filter-search"
               value={search()}
               onInput={(e) => {
