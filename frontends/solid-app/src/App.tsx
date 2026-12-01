@@ -99,19 +99,24 @@ export function App() {
     limit: pageLimit() + 1,
   }));
 
+  let catalogReqSeq = 0;
+
   async function loadCatalog(params = filterParams()) {
+    const reqId = ++catalogReqSeq;
     setLoading(true);
     setErrorMsg('');
     try {
       const data = await client.listJobs(params);
+      if (reqId !== catalogReqSeq) return;
       setJobs(data.jobs);
       setCounts(data.counts);
       setMonthApplied(data.monthApplied);
       setResumes(data.resumes);
     } catch (err) {
+      if (reqId !== catalogReqSeq) return;
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load catalog');
     } finally {
-      setLoading(false);
+      if (reqId === catalogReqSeq) setLoading(false);
     }
   }
 

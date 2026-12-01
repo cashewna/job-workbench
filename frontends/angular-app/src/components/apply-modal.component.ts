@@ -124,7 +124,13 @@ import {
             <span class="group-label">{{ files().length }} file(s) selected</span>
             <div class="btn-row">
               <button type="button" class="btn" (click)="closeModal.emit()">Close</button>
-              <button type="submit" class="btn btn-success" data-testid="btn-submit-apply" [disabled]="busy()">
+              <button
+                type="button"
+                class="btn btn-success"
+                data-testid="btn-submit-apply"
+                [disabled]="busy()"
+                (click)="handleSubmit($event)"
+              >
                 Submit Application
               </button>
             </div>

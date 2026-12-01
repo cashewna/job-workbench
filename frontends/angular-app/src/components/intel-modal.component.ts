@@ -31,14 +31,14 @@ import {
               />
             </div>
             <div class="field">
-              <label for="intel-fit-input">Fit Score Override (0-10)</label>
+              <label for="intel-fit-input">Fit Score Override (1.2-5.0)</label>
               <input
                 id="intel-fit-input"
                 class="input"
                 type="number"
-                step="0.5"
-                min="0"
-                max="10"
+                step="0.1"
+                min="1.2"
+                max="5"
                 data-testid="intel-fit-ovr"
                 [value]="fitScoreOvr()"
                 (input)="fitScoreOvr.set(val($event))"
@@ -65,7 +65,13 @@ import {
             <span class="group-label">Recomputes composite score on backend save.</span>
             <div class="btn-row">
               <button type="button" class="btn" (click)="closeModal.emit()">Cancel</button>
-              <button type="submit" class="btn btn-primary" data-testid="btn-save-intel" [disabled]="busy()">
+              <button
+                type="button"
+                class="btn btn-primary"
+                data-testid="btn-save-intel"
+                [disabled]="busy()"
+                (click)="handleSubmit($event)"
+              >
                 Save Intel
               </button>
             </div>

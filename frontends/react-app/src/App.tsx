@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   WorkbenchApiClient,
   resolveApiBaseUrl,
@@ -83,7 +83,10 @@ export function App() {
     }
   }, [client]);
 
+  const catalogReqSeq = useRef(0);
+
   const loadCatalog = useCallback(async () => {
+    const reqId = ++catalogReqSeq.current;
     setLoading(true);
     setErrorMsg('');
     try {
@@ -99,14 +102,16 @@ export function App() {
         sort,
         limit: pageLimit + 1,
       });
+      if (reqId !== catalogReqSeq.current) return;
       setJobs(data.jobs);
       setCounts(data.counts);
       setMonthApplied(data.monthApplied);
       setResumes(data.resumes);
     } catch (err) {
+      if (reqId !== catalogReqSeq.current) return;
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load catalog');
     } finally {
-      setLoading(false);
+      if (reqId === catalogReqSeq.current) setLoading(false);
     }
   }, [client, sector, hills, metroCbd, fresh, urgent, triage, portal, search, sort, pageLimit]);
 

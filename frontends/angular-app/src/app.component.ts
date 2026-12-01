@@ -388,6 +388,7 @@ export class AppComponent implements OnInit {
   }));
 
   private toastTimer: number | undefined;
+  private catalogReqSeq = 0;
 
   constructor() {
     effect(() => {
@@ -431,18 +432,21 @@ export class AppComponent implements OnInit {
   }
 
   protected async loadCatalog(params = this.filterParams()): Promise<void> {
+    const reqId = ++this.catalogReqSeq;
     this.loading.set(true);
     this.errorMsg.set('');
     try {
       const data = await this.client.listJobs(params);
+      if (reqId !== this.catalogReqSeq) return;
       this.jobs.set(data.jobs);
       this.counts.set(data.counts);
       this.monthApplied.set(data.monthApplied);
       this.resumes.set(data.resumes);
     } catch (err) {
+      if (reqId !== this.catalogReqSeq) return;
       this.errorMsg.set(err instanceof Error ? err.message : 'Failed to load catalog');
     } finally {
-      this.loading.set(false);
+      if (reqId === this.catalogReqSeq) this.loading.set(false);
     }
   }
 

@@ -66,14 +66,14 @@ export function IntelModal({ client, job, onClose, onSaved }: IntelModalProps) {
               />
             </div>
             <div className="field">
-              <label htmlFor="intel-fit-input">Fit Score Override (0-10)</label>
+              <label htmlFor="intel-fit-input">Fit Score Override (1.2-5.0)</label>
               <input
                 id="intel-fit-input"
                 className="input"
                 type="number"
-                step="0.5"
-                min="0"
-                max="10"
+                step="0.1"
+                min="1.2"
+                max="5"
                 data-testid="intel-fit-ovr"
                 value={fitScoreOvr}
                 onChange={(e) => setFitScoreOvr(e.target.value)}

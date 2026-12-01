@@ -113,7 +113,13 @@ import {
             <span class="group-label">Backend validates & deduplicates canonical URL and SEEK ID.</span>
             <div class="btn-row">
               <button type="button" class="btn" (click)="closeModal.emit()">Cancel</button>
-              <button type="submit" class="btn btn-primary" data-testid="btn-submit-add-job" [disabled]="busy()">
+              <button
+                type="button"
+                class="btn btn-primary"
+                data-testid="btn-submit-add-job"
+                [disabled]="busy()"
+                (click)="handleSubmit($event)"
+              >
                 Add & Score Job
               </button>
             </div>
