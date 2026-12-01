@@ -1,0 +1,2 @@
+org.springframework.context.ApplicationContextInitializer=\
+dev.khong.workbench.springboot.SqliteDirInitializer
