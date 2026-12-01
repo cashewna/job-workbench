@@ -31,9 +31,11 @@ interface JobInspectorProps {
 }
 
 type InspectorTab = 'quickswap' | 'intel' | 'overview';
+type QuickSwapDocView = 'coverLetter' | 'pitch';
 
 export function JobInspector(props: JobInspectorProps) {
   const [activeTab, setActiveTab] = createSignal<InspectorTab>('quickswap');
+  const [qsDocView, setQsDocView] = createSignal<QuickSwapDocView>('coverLetter');
   const [templateKey, setTemplateKey] = createSignal<QuickSwapTemplateKey>('Tech');
   const [pitch, setPitch] = createSignal('');
   const [coverLetter, setCoverLetter] = createSignal('');
@@ -141,12 +143,32 @@ export function JobInspector(props: JobInspectorProps) {
                         )}
                       </Show>
                     </h2>
-                    <div class="insp-sub">
-                      <strong>{job().company}</strong> · {job().location}
-                      <Show when={job().hills}> · {props.homeLabel}</Show>
-                      <Show when={!job().hills && job().metroCbd}> · {props.metroLabel}</Show>
-                      <Show when={job().salary}>{(s) => <> · {s()}</>}</Show>
-                      <Show when={job().workType}>{(w) => <> · {w()}</>}</Show>
+                    <div class="insp-sub insp-sub-row">
+                      <strong>{job().company}</strong>
+                      <span class="meta-sep" aria-hidden="true">·</span>
+                      <span>{job().location}</span>
+                      <Show when={job().hills}>
+                        <span class="badge badge-success">{props.homeLabel}</span>
+                      </Show>
+                      <Show when={!job().hills && job().metroCbd}>
+                        <span class="badge">{props.metroLabel}</span>
+                      </Show>
+                      <Show when={job().salary}>
+                        {(s) => (
+                          <>
+                            <span class="meta-sep" aria-hidden="true">·</span>
+                            <span>{s()}</span>
+                          </>
+                        )}
+                      </Show>
+                      <Show when={job().workType}>
+                        {(w) => (
+                          <>
+                            <span class="meta-sep" aria-hidden="true">·</span>
+                            <span>{w()}</span>
+                          </>
+                        )}
+                      </Show>
                     </div>
                   </div>
                   <Show when={primaryLink()}>
@@ -226,7 +248,7 @@ export function JobInspector(props: JobInspectorProps) {
                 </div>
 
                 <Show when={activeTab() === 'quickswap'}>
-                  <div class="insp-panel">
+                  <div class="insp-panel insp-panel-fill">
                     <div class="insp-panel-head">
                       <div class="btn-row">
                         <span>Template:</span>
@@ -259,14 +281,14 @@ export function JobInspector(props: JobInspectorProps) {
                       <div class="btn-row">
                         <button
                           type="button"
-                          class="btn btn-xs"
+                          class={`btn btn-xs${qsDocView() === 'pitch' ? ' btn-primary' : ''}`}
                           onClick={() => void copyText(pitch(), 'screening pitch')}
                         >
                           Copy Pitch
                         </button>
                         <button
                           type="button"
-                          class="btn btn-xs btn-primary"
+                          class={`btn btn-xs${qsDocView() === 'coverLetter' ? ' btn-primary' : ''}`}
                           onClick={() => void copyText(coverLetter(), 'cover letter')}
                         >
                           Copy Cover Letter
@@ -274,25 +296,56 @@ export function JobInspector(props: JobInspectorProps) {
                       </div>
                     </div>
 
-                    <div class="field">
-                      <label for="insp-pitch">Quick Screening Pitch</label>
-                      <textarea
-                        id="insp-pitch"
-                        rows={3}
-                        value={pitch()}
-                        onInput={(e) => setPitch(e.currentTarget.value)}
-                      />
+                    <div class="seg-subtabs" role="tablist" aria-label="Quick-Swap document">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={qsDocView() === 'coverLetter' ? 'true' : 'false'}
+                        class={`seg-subtab${qsDocView() === 'coverLetter' ? ' active' : ''}`}
+                        data-testid="inspector-qs-tab-cover-letter"
+                        onClick={() => setQsDocView('coverLetter')}
+                      >
+                        Cover Letter
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={qsDocView() === 'pitch' ? 'true' : 'false'}
+                        class={`seg-subtab${qsDocView() === 'pitch' ? ' active' : ''}`}
+                        data-testid="inspector-qs-tab-pitch"
+                        onClick={() => setQsDocView('pitch')}
+                      >
+                        Screening Pitch
+                      </button>
                     </div>
 
-                    <div class="field">
-                      <label for="insp-cover-letter">Cover Letter</label>
-                      <textarea
-                        id="insp-cover-letter"
-                        rows={11}
-                        value={coverLetter()}
-                        onInput={(e) => setCoverLetter(e.currentTarget.value)}
-                      />
-                    </div>
+                    <Show when={qsDocView() === 'coverLetter'}>
+                      <div class="field insp-editor-field">
+                        <label for="insp-cover-letter">Cover Letter</label>
+                        <textarea
+                          id="insp-cover-letter"
+                          class="insp-textarea-fill"
+                          rows={14}
+                          value={coverLetter()}
+                          onInput={(e) => setCoverLetter(e.currentTarget.value)}
+                        />
+                      </div>
+                    </Show>
+
+                    <Show when={qsDocView() === 'pitch'}>
+                      <div class="field insp-editor-field">
+                        <div class="insp-panel-head">
+                          <label for="insp-pitch">Quick Screening Pitch</label>
+                          <span class="group-label">Short intro for SEEK / portal screening questions</span>
+                        </div>
+                        <textarea
+                          id="insp-pitch"
+                          rows={6}
+                          value={pitch()}
+                          onInput={(e) => setPitch(e.currentTarget.value)}
+                        />
+                      </div>
+                    </Show>
                   </div>
                 </Show>
 

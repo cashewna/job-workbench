@@ -72,8 +72,8 @@ html, body {
   background: var(--bg);
   color: var(--fg);
   font-family: var(--sans);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
@@ -91,7 +91,7 @@ a:hover {
 
 code {
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 12px;
   background: var(--elevated);
   border: 1px solid var(--border);
   padding: 1px 5px;
@@ -101,7 +101,7 @@ code {
 
 button, select, input, textarea {
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 /* App Shell */
@@ -114,14 +114,15 @@ button, select, input, textarea {
   overflow: hidden;
 }
 
-/* Topbar (48px) */
+/* Topbar (52px) */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  min-height: 48px;
-  padding: 6px 14px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 52px;
+  padding: 8px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   min-width: 0;
@@ -135,21 +136,21 @@ button, select, input, textarea {
 }
 
 .brand-mark {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 5px;
   background: var(--accent);
   color: #fff;
   display: grid;
   place-items: center;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .brand-title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--fg);
@@ -158,13 +159,13 @@ button, select, input, textarea {
 .runtime-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 7px;
-  border-radius: 4px;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 5px;
   border: 1px solid var(--border);
   background: var(--bg);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fg-secondary);
 }
 
@@ -180,15 +181,15 @@ button, select, input, textarea {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  width: min(210px, 16vw);
+  width: clamp(160px, 16vw, 220px);
   flex-shrink: 1;
-  height: 28px;
-  padding: 0 9px;
-  border-radius: 5px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -207,7 +208,7 @@ button, select, input, textarea {
   align-items: center;
   justify-content: center;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1;
   padding: 2px 5px;
   border-radius: 3px;
@@ -220,33 +221,32 @@ button, select, input, textarea {
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: flex-end;
 }
 
 .kpi-strip {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding-right: 9px;
-  margin-right: 3px;
-  border-right: 1px solid var(--border);
-  font-size: 11.5px;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 13px;
   color: var(--muted);
-  white-space: nowrap;
 }
 
 .kpi-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 .kpi-item strong {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
   color: var(--fg);
   font-weight: 600;
 }
@@ -261,8 +261,8 @@ button, select, input, textarea {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  width: 50px;
-  height: 26px;
+  width: 52px;
+  height: 28px;
   padding: 2px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -278,13 +278,13 @@ button, select, input, textarea {
   padding: 0 4px;
   pointer-events: none;
 }
-.theme-toggle-track-icon { width: 11px; height: 11px; opacity: 0.5; }
+.theme-toggle-track-icon { width: 12px; height: 12px; opacity: 0.5; }
 .theme-toggle-thumb {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
   background: var(--surface);
   color: var(--fg);
@@ -307,12 +307,12 @@ button, select, input, textarea {
 .theme-toggle[data-theme-mode="dark"] .theme-toggle-icon.sun { opacity: 0; }
 .theme-toggle[data-theme-mode="dark"] .theme-toggle-icon.moon { opacity: 1; }
 
-/* Filter & Resume Strip */
+/* Filter & Utility Subbar */
 .subbar {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 7px 14px;
+  gap: 8px;
+  padding: 8px 16px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
@@ -322,20 +322,95 @@ button, select, input, textarea {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 8px 14px;
+}
+
+.utility-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .pill-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+}
+
+.pill-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 6px;
 }
 
 .group-label {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   margin-right: 2px;
+}
+
+/* Popover Menus (Export & Resumes) */
+.popover-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.popover-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 35;
+  min-width: 190px;
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+}
+.popover-menu.is-open {
+  display: flex;
+}
+.popover-menu-wide {
+  min-width: 340px;
+  max-width: min(440px, calc(100vw - 24px));
+}
+
+.popover-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  color: var(--fg-secondary);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.popover-item:hover {
+  background: var(--hover);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.resume-popover-item .resume-key {
+  color: var(--fg);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.resume-popover-item .resume-file {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 /* Buttons & Inputs */
@@ -343,14 +418,14 @@ button, select, input, textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 9px;
-  border-radius: 5px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--elevated);
   color: var(--fg-secondary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -412,10 +487,10 @@ button, select, input, textarea {
 }
 
 .btn-pill {
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 4px;
-  font-size: 11.5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 5px;
+  font-size: 12.5px;
   background: var(--surface);
 }
 
@@ -425,10 +500,18 @@ button, select, input, textarea {
   color: var(--fg);
 }
 
+.btn-sm {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+
 .btn-xs {
-  height: 24px;
-  padding: 0 8px;
-  font-size: 11.5px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 5px;
 }
 
 .btn-row {
@@ -439,13 +522,13 @@ button, select, input, textarea {
 }
 
 .input, .select {
-  height: 28px;
-  padding: 0 9px;
-  border-radius: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--fg);
-  font-size: 12px;
+  font-size: 13px;
 }
 .input::placeholder {
   color: var(--muted);
@@ -455,8 +538,10 @@ button, select, input, textarea {
   border-color: var(--accent);
 }
 .search-input {
-  width: 240px;
-  max-width: 100%;
+  flex: 1 1 160px;
+  width: 210px;
+  min-width: 140px;
+  max-width: 260px;
 }
 
 /* Resume Chips */
@@ -535,11 +620,23 @@ button, select, input, textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 14px;
+  gap: 10px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
+}
+.queue-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.queue-kbd-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .queue-scroll {
@@ -551,9 +648,9 @@ button, select, input, textarea {
 /* Queue Job Card */
 .job-card {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  gap: 11px;
-  padding: 11px 14px;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 13px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
   cursor: pointer;
@@ -575,8 +672,8 @@ button, select, input, textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 6px 4px;
+  gap: 3px;
+  padding: 8px 6px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -604,21 +701,21 @@ button, select, input, textarea {
 
 .score-val {
   font-family: var(--mono);
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 .score-sub {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.1;
   white-space: nowrap;
   opacity: 0.88;
 }
 .score-bar {
-  width: 48px;
-  height: 2.5px;
+  width: 52px;
+  height: 3px;
   background: var(--elevated);
   border-radius: 2px;
   overflow: hidden;
@@ -634,7 +731,7 @@ button, select, input, textarea {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 .job-title-row {
   display: flex;
@@ -645,7 +742,8 @@ button, select, input, textarea {
 }
 .job-title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
+  line-height: 1.35;
   font-weight: 600;
   color: var(--fg);
   min-width: 0;
@@ -657,22 +755,34 @@ button, select, input, textarea {
   color: var(--accent-hover);
 }
 
-.job-meta {
+.job-meta-primary,
+.job-meta-secondary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
+  gap: 6px;
+  font-size: 13px;
   color: var(--fg-secondary);
 }
-.job-meta strong {
+.job-meta-primary strong {
   color: var(--fg);
   font-weight: 500;
+}
+.meta-sep {
+  color: var(--muted);
+}
+.meta-pay {
+  color: var(--fg);
+  font-weight: 500;
+}
+.meta-quiet {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .job-note {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -684,23 +794,23 @@ button, select, input, textarea {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  margin-top: 3px;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 .badge-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 12px;
   font-weight: 500;
   border: 1px solid var(--border);
   background: var(--elevated);
@@ -735,13 +845,14 @@ button, select, input, textarea {
   background: var(--surface);
 }
 .seg-triage button {
+  height: 28px;
   border: 0;
   border-right: 1px solid var(--border);
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
-  padding: 3px 7px;
+  padding: 0 9px;
   cursor: pointer;
 }
 .seg-triage button:last-child {
@@ -800,15 +911,22 @@ button, select, input, textarea {
 }
 .insp-title {
   margin: 0;
-  font-size: 17px;
+  font-size: 19px;
+  line-height: 1.3;
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--fg);
 }
 .insp-sub {
-  margin-top: 3px;
-  font-size: 12.5px;
+  margin-top: 5px;
+  font-size: 13.5px;
   color: var(--fg-secondary);
+}
+.insp-sub-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .insp-metrics {
@@ -820,16 +938,16 @@ button, select, input, textarea {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 9px 11px;
+  padding: 10px 12px;
 }
 .metric-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .metric-val {
   margin-top: 2px;
   font-family: var(--mono);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--fg);
@@ -858,12 +976,12 @@ button, select, input, textarea {
   padding-bottom: 8px;
 }
 .insp-tab {
-  padding: 5px 10px;
-  border-radius: 5px;
+  padding: 7px 12px;
+  border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -886,14 +1004,57 @@ button, select, input, textarea {
   flex-direction: column;
   gap: 10px;
 }
+.insp-panel-fill {
+  flex: 1;
+  min-height: 0;
+}
 .insp-panel-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--fg-secondary);
+}
+
+.seg-subtabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.seg-subtab {
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.seg-subtab:hover {
+  color: var(--fg);
+}
+.seg-subtab.active {
+  background: var(--elevated);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.insp-editor-field {
+  flex: 1;
+  min-height: 0;
+}
+.insp-textarea-fill {
+  flex: 1;
+  min-height: 260px;
+  resize: vertical;
 }
 
 .insp-footer {
@@ -997,7 +1158,7 @@ button, select, input, textarea {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--fg-secondary);
   min-width: 0;
 }
@@ -1013,14 +1174,14 @@ button, select, input, textarea {
 
 textarea {
   width: 100%;
-  padding: 9px 11px;
+  padding: 11px 13px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--fg);
   font-family: var(--sans);
-  font-size: 12.5px;
-  line-height: 1.5;
+  font-size: 13.5px;
+  line-height: 1.55;
   resize: vertical;
 }
 
@@ -1168,7 +1329,31 @@ textarea {
   color: var(--fg);
 }
 
-/* Responsive (Tablet & Mobile <= 1024px) */
+/* Responsive: Compact Desktop & Split-Screen (<= 1240px) */
+@media (max-width: 1240px) {
+  .hide-compact {
+    display: none;
+  }
+  .cmd-trigger {
+    width: auto;
+    padding: 0 10px;
+  }
+  .cmd-trigger-text {
+    display: none;
+  }
+  .topbar .btn {
+    padding: 0 10px;
+  }
+  .subbar-filters .btn-pill {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .split-workspace {
+    grid-template-columns: minmax(380px, 46%) minmax(0, 1fr);
+  }
+}
+
+/* Responsive: Tablet & Mobile (<= 1024px) */
 @media (max-width: 1024px) {
   .app-shell {
     height: auto;
@@ -1177,20 +1362,10 @@ textarea {
     grid-template-rows: auto auto 1fr;
   }
   .topbar {
-    flex-wrap: wrap;
     padding: 10px 12px;
-  }
-  .topbar-right {
-    flex-wrap: wrap;
   }
   .cmd-trigger {
     display: none;
-  }
-  .kpi-strip {
-    border-right: 0;
-    padding-right: 0;
-    flex-wrap: wrap;
-    gap: 8px 12px;
   }
   .split-workspace {
     grid-template-columns: 1fr;
@@ -1202,20 +1377,29 @@ textarea {
   .inspector-pane {
     border-top: 1px solid var(--border);
   }
+  .queue-kbd-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .job-card {
+    grid-template-columns: 68px minmax(0, 1fr);
+    padding: 12px;
+  }
+  .search-input {
+    flex: 1 1 100%;
+    max-width: none;
+  }
   .insp-metrics {
     grid-template-columns: 1fr;
   }
   .form-grid {
     grid-template-columns: 1fr;
   }
-}
-
-@media (max-width: 640px) {
-  .job-card {
-    grid-template-columns: 64px minmax(0, 1fr);
-    padding: 10px 12px;
-  }
-  .search-input {
-    width: 100%;
+  .popover-menu-wide {
+    right: auto;
+    left: 0;
+    min-width: 280px;
   }
 }

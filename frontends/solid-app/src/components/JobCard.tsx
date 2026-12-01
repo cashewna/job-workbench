@@ -67,9 +67,9 @@ export function JobCard(props: JobCardProps) {
           </Show>
         </div>
 
-        <div class="job-meta">
+        <div class="job-meta-primary">
           <strong>{props.job.company}</strong>
-          <span>·</span>
+          <span class="meta-sep" aria-hidden="true">·</span>
           <span>{props.job.location}</span>
           <Show when={props.job.hills}>
             <span class="badge badge-success">{props.homeLabel || 'Local Zone'}</span>
@@ -77,23 +77,21 @@ export function JobCard(props: JobCardProps) {
           <Show when={!props.job.hills && props.job.metroCbd}>
             <span class="badge">{props.metroLabel || 'Direct Transit'}</span>
           </Show>
-          <Show when={props.job.salary}>
-            {(sal) => (
-              <>
-                <span>·</span>
-                <span>{sal()}</span>
-              </>
-            )}
-          </Show>
-          <Show when={props.job.workType}>
-            {(wt) => (
-              <>
-                <span>·</span>
-                <span>{wt()}</span>
-              </>
-            )}
-          </Show>
         </div>
+
+        <Show when={props.job.salary || props.job.workType}>
+          <div class="job-meta-secondary">
+            <Show when={props.job.salary}>
+              {(sal) => <span class="meta-pay">{sal()}</span>}
+            </Show>
+            <Show when={props.job.salary && props.job.workType}>
+              <span class="meta-sep" aria-hidden="true">·</span>
+            </Show>
+            <Show when={props.job.workType}>
+              {(wt) => <span>{wt()}</span>}
+            </Show>
+          </div>
+        </Show>
 
         <Show when={props.job.note}>
           {(note) => <p class="job-note">{note()}</p>}
@@ -102,10 +100,6 @@ export function JobCard(props: JobCardProps) {
         <div class="job-card-foot">
           <div class="badge-row">
             <span class="badge">{props.job.resumeTrack}</span>
-            <span class="badge">CL: {props.job.clMode}</span>
-            <Show when={props.job.timing}>
-              {(timing) => <span class="badge">{timing()}</span>}
-            </Show>
             <Show when={props.job.licenceRisk}>
               <span class="badge badge-warning">Licence</span>
             </Show>
@@ -122,6 +116,9 @@ export function JobCard(props: JobCardProps) {
                 </a>
               )}
             </For>
+            <Show when={props.job.timing}>
+              {(timing) => <span class="meta-quiet">{timing()}</span>}
+            </Show>
           </div>
 
           <div class="job-actions" onClick={(e) => e.stopPropagation()}>

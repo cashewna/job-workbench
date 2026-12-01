@@ -64,6 +64,7 @@ export function App() {
   const [pageLimit, setPageLimit] = createSignal(PAGE_STEP);
 
   const [selectedJobId, setSelectedJobId] = createSignal<string | null>(null);
+  const [openMenu, setOpenMenu] = createSignal<'none' | 'export' | 'resumes'>('none');
   const [showCommandPalette, setShowCommandPalette] = createSignal(false);
   const [showAddModal, setShowAddModal] = createSignal(false);
   const [applyTarget, setApplyTarget] = createSignal<{ open: boolean; job: JobRecord | null }>({
@@ -80,6 +81,22 @@ export function App() {
 
   const homeLabel = () => profile()?.locationLabels.homeLabel || 'Local Zone';
   const metroLabel = () => profile()?.locationLabels.metroLabel || 'Direct Transit';
+  const readyResumeCount = createMemo(() => resumes().filter((r) => r.exists).length);
+
+  createEffect(
+    () => openMenu(),
+    (menu) => {
+      if (menu === 'none') return;
+      const onDocClick = (e: MouseEvent) => {
+        const target = e.target as HTMLElement | null;
+        if (!target?.closest('.popover-wrap')) {
+          setOpenMenu('none');
+        }
+      };
+      document.addEventListener('click', onDocClick);
+      return () => document.removeEventListener('click', onDocClick);
+    },
+  );
 
   function notify(msg: string) {
     setToast(msg);
@@ -264,6 +281,12 @@ export function App() {
         return;
       }
 
+      if (e.key === 'Escape' && openMenu() !== 'none') {
+        e.preventDefault();
+        setOpenMenu('none');
+        return;
+      }
+
       if (e.key === 'Escape' && anyOverlayOpen()) {
         e.preventDefault();
         closeTopOverlay();
@@ -335,7 +358,7 @@ export function App() {
             <span class="status-dot" aria-hidden="true" />
             <span data-testid="runtime-badge">{runtime()}</span>
           </span>
-          <span class="badge">SolidJS 2</span>
+          <span class="badge hide-compact">SolidJS 2</span>
         </div>
 
         <button
@@ -349,25 +372,6 @@ export function App() {
         </button>
 
         <div class="topbar-right">
-          <div class="kpi-strip">
-            <span class="kpi-item">
-              Total <strong data-testid="kpi-total">{counts()?.total ?? 0}</strong>
-            </span>
-            <span class="kpi-item success">
-              Fresh <strong data-testid="kpi-fresh">{counts()?.fresh ?? 0}</strong>
-            </span>
-            <span class="kpi-item warning">
-              Urgent <strong data-testid="kpi-urgent">{counts()?.urgent ?? 0}</strong>
-            </span>
-            <span class="kpi-item accent">
-              <span data-testid="kpi-hills-label">{homeLabel()}</span>{' '}
-              <strong data-testid="kpi-hills">{counts()?.hills ?? 0}</strong>
-            </span>
-            <span class="kpi-item">
-              Applied <strong data-testid="kpi-month-applied">{monthApplied()}</strong>
-            </span>
-          </div>
-
           <button
             type="button"
             class="btn"
@@ -405,22 +409,46 @@ export function App() {
           >
             Settings
           </button>
-          <a
-            class="btn"
-            data-testid="btn-export-tracker"
-            href={client.trackerMdUrl()}
-            download="applications.md"
-          >
-            Export MD
-          </a>
-          <a
-            class="btn"
-            data-testid="btn-export-csv"
-            href={client.jobsCsvUrl()}
-            download="jobs.csv"
-          >
-            Export CSV
-          </a>
+
+          <div class="popover-wrap">
+            <button
+              type="button"
+              class="btn"
+              aria-haspopup="menu"
+              aria-expanded={openMenu() === 'export' ? 'true' : 'false'}
+              data-testid="btn-export-menu"
+              onClick={() => setOpenMenu((m) => (m === 'export' ? 'none' : 'export'))}
+            >
+              Export ▾
+            </button>
+            <div
+              class={`popover-menu${openMenu() === 'export' ? ' is-open' : ''}`}
+              role="menu"
+              aria-label="Export options"
+            >
+              <a
+                class="popover-item"
+                role="menuitem"
+                data-testid="btn-export-tracker"
+                href={client.trackerMdUrl()}
+                download="applications.md"
+                onClick={() => setOpenMenu('none')}
+              >
+                Export Tracker MD
+              </a>
+              <a
+                class="popover-item"
+                role="menuitem"
+                data-testid="btn-export-csv"
+                href={client.jobsCsvUrl()}
+                download="jobs.csv"
+                onClick={() => setOpenMenu('none')}
+              >
+                Export Jobs CSV
+              </a>
+            </div>
+          </div>
+
           <button
             type="button"
             class="btn btn-primary"
@@ -464,7 +492,119 @@ export function App() {
       </header>
 
       <section class="subbar" aria-label="Job filters and resumes">
-        <div class="subbar-row">
+        <div class="subbar-row subbar-utility">
+          <div class="kpi-strip">
+            <span class="kpi-item">
+              Total <strong data-testid="kpi-total">{counts()?.total ?? 0}</strong>
+            </span>
+            <span class="kpi-item success">
+              Fresh <strong data-testid="kpi-fresh">{counts()?.fresh ?? 0}</strong>
+            </span>
+            <span class="kpi-item warning">
+              Urgent <strong data-testid="kpi-urgent">{counts()?.urgent ?? 0}</strong>
+            </span>
+            <span class="kpi-item accent">
+              <span data-testid="kpi-hills-label">{homeLabel()}</span>{' '}
+              <strong data-testid="kpi-hills">{counts()?.hills ?? 0}</strong>
+            </span>
+            <span class="kpi-item">
+              Applied <strong data-testid="kpi-month-applied">{monthApplied()}</strong>
+            </span>
+          </div>
+
+          <div class="utility-controls">
+            <input
+              ref={searchInputRef}
+              type="search"
+              class="input search-input"
+              placeholder="Search role, company, suburb (/)"
+              data-testid="filter-search"
+              value={search()}
+              onInput={(e) => {
+                setSearch(e.currentTarget.value);
+                setPageLimit(PAGE_STEP);
+              }}
+            />
+            <select
+              class="select"
+              data-testid="filter-portal"
+              value={portal()}
+              onChange={(e) => {
+                setPortal(e.currentTarget.value);
+                setPageLimit(PAGE_STEP);
+              }}
+            >
+              <option value="">All portals</option>
+              <For each={portals()}>
+                {(p) => <option value={p}>{p}</option>}
+              </For>
+            </select>
+            <select
+              class="select"
+              data-testid="filter-sort"
+              value={sort()}
+              onChange={(e) => {
+                setSort(e.currentTarget.value as JobSort);
+                setPageLimit(PAGE_STEP);
+              }}
+            >
+              <option value="rating">Sort: Rating</option>
+              <option value="fit">Sort: Fit Score</option>
+              <option value="loc">Sort: Location</option>
+              <option value="closes">Sort: Closing Soon</option>
+              <option value="posted">Sort: Most Recent</option>
+            </select>
+
+            <Show when={resumes().length > 0}>
+              <div class="popover-wrap">
+                <button
+                  type="button"
+                  class="btn btn-sm"
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu() === 'resumes' ? 'true' : 'false'}
+                  data-testid="btn-resumes-menu"
+                  onClick={() => setOpenMenu((m) => (m === 'resumes' ? 'none' : 'resumes'))}
+                >
+                  Resumes ({readyResumeCount()}/{resumes().length}) ▾
+                </button>
+                <div
+                  class={`popover-menu popover-menu-wide${openMenu() === 'resumes' ? ' is-open' : ''}`}
+                  role="menu"
+                  aria-label="Track Resumes"
+                >
+                  <For each={resumes()}>
+                    {(resume) => (
+                      <a
+                        class="popover-item resume-popover-item"
+                        role="menuitem"
+                        data-testid={`resume-link-${resume.key}`}
+                        href={client.resumeUrl(resume.file)}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => setOpenMenu('none')}
+                      >
+                        <span class={resume.exists ? 'dot-ready' : 'dot-missing'} />
+                        <strong class="resume-key">{resume.key}</strong>
+                        <span class="resume-file">{resume.file}</span>
+                      </a>
+                    )}
+                  </For>
+                </div>
+              </div>
+            </Show>
+
+            <button
+              type="button"
+              class="btn btn-sm"
+              data-testid="btn-reset-filters"
+              onClick={resetFilters}
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div class="subbar-row subbar-filters">
           <div class="pill-group">
             <span class="group-label">Sector</span>
             <For each={SECTORS}>
@@ -486,7 +626,8 @@ export function App() {
               }}
             </For>
 
-            <span class="group-label" style={{ 'margin-left': '8px' }}>Triage</span>
+            <span class="pill-divider" aria-hidden="true" />
+            <span class="group-label">Triage</span>
             <For each={TRIAGES}>
               {(item) => {
                 const testId = item ? `filter-triage-${item}` : 'filter-triage-all';
@@ -506,7 +647,8 @@ export function App() {
               }}
             </For>
 
-            <span class="group-label" style={{ 'margin-left': '8px' }}>Flags</span>
+            <span class="pill-divider" aria-hidden="true" />
+            <span class="group-label">Flags</span>
             <button
               type="button"
               class={`btn btn-pill${hills() ? ' btn-active' : ''}`}
@@ -552,94 +694,7 @@ export function App() {
               Urgent ({counts()?.urgent ?? 0})
             </button>
           </div>
-
-          <div class="btn-row">
-            <input
-              ref={searchInputRef}
-              type="search"
-              class="input search-input"
-              placeholder="Search role, company, suburb (/)"
-              data-testid="filter-search"
-              value={search()}
-              onInput={(e) => {
-                setSearch(e.currentTarget.value);
-                setPageLimit(PAGE_STEP);
-              }}
-            />
-            <select
-              class="select"
-              data-testid="filter-portal"
-              value={portal()}
-              onChange={(e) => {
-                setPortal(e.currentTarget.value);
-                setPageLimit(PAGE_STEP);
-              }}
-            >
-              <option value="">All portals</option>
-              <For each={portals()}>
-                {(p) => <option value={p}>{p}</option>}
-              </For>
-            </select>
-            <select
-              class="select"
-              data-testid="filter-sort"
-              value={sort()}
-              onChange={(e) => {
-                setSort(e.currentTarget.value as JobSort);
-                setPageLimit(PAGE_STEP);
-              }}
-            >
-              <option value="rating">Sort: Rating</option>
-              <option value="fit">Sort: Fit Score</option>
-              <option value="loc">Sort: Location</option>
-              <option value="closes">Sort: Closing Soon</option>
-              <option value="posted">Sort: Most Recent</option>
-            </select>
-            <button
-              type="button"
-              class="btn btn-xs"
-              data-testid="btn-reset-filters"
-              onClick={resetFilters}
-            >
-              Reset
-            </button>
-            <span class="badge" data-testid="jobs-shown-count">
-              {shownJobs().length}
-              {hasMore() ? '+' : ''} shown
-            </span>
-          </div>
         </div>
-
-        <Show when={resumes().length > 0}>
-          <div class="subbar-row">
-            <div class="resume-strip">
-              <span class="group-label">Resumes</span>
-              <For each={resumes()}>
-                {(resume) => (
-                  <a
-                    class="resume-chip"
-                    data-testid={`resume-link-${resume.key}`}
-                    href={client.resumeUrl(resume.file)}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={`${resume.key}: ${resume.file}`}
-                  >
-                    <span class={resume.exists ? 'dot-ready' : 'dot-missing'} />
-                    <strong style={{ color: 'var(--fg)' }}>{resume.key}</strong>
-                    <span class="resume-chip-file">{resume.file}</span>
-                  </a>
-                )}
-              </For>
-            </div>
-            <div class="pill-group" style={{ color: 'var(--muted)', 'font-size': '11px' }}>
-              <span><span class="kbd">J</span>/<span class="kbd">K</span> nav</span>
-              <span><span class="kbd">S</span> save</span>
-              <span><span class="kbd">X</span> skip</span>
-              <span><span class="kbd">Q</span> drawer</span>
-              <span><span class="kbd">A</span> apply</span>
-            </div>
-          </div>
-        </Show>
       </section>
 
       <Show when={errorMsg()}>
@@ -653,8 +708,16 @@ export function App() {
       <div class="split-workspace">
         <main class="queue-pane">
           <div class="queue-meta-bar">
-            <span>Triage Queue · {shownJobs().length}{hasMore() ? '+' : ''} jobs</span>
-            <span>Click row or use J / K</span>
+            <div class="queue-meta-left">
+              <span>Triage Queue</span>
+              <span class="badge" data-testid="jobs-shown-count">
+                {shownJobs().length}
+                {hasMore() ? '+' : ''} shown
+              </span>
+            </div>
+            <span class="queue-kbd-hint">
+              <span class="kbd">J</span>/<span class="kbd">K</span> nav · <span class="kbd">S</span> save · <span class="kbd">X</span> skip · <span class="kbd">A</span> apply
+            </span>
           </div>
 
           <div class="queue-scroll">
