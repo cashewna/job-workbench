@@ -33,14 +33,19 @@
               pkgs.gcc
               pkgs.zlib
               pkgs.curl
+              pkgs.chromium
             ];
 
             JAVA_HOME = "${jdk27}";
             GRAALVM_HOME = "${graal25}";
+            PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
+            PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
 
             shellHook = ''
               export JAVA_HOME="${jdk27}"
               export GRAALVM_HOME="${graal25}"
+              export PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="${pkgs.chromium}/bin/chromium"
+              export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD="1"
               export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.zlib pkgs.stdenv.cc.cc.lib ]}:''${LD_LIBRARY_PATH:-}"
             '';
           };

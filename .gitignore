@@ -21,6 +21,10 @@ output/
 
 # Benchmark raw outputs & temp state
 benchmarks/results/raw/
+playwright-report/
+**/playwright-report/
+test-results/
+**/test-results/
 .direnv/
 .scratch/locks/
 .env
