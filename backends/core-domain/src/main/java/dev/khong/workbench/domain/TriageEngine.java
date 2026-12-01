@@ -40,7 +40,11 @@ public final class TriageEngine {
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern NON_TECH_DOMAIN = Pattern.compile(
-            "\\b(accountant|accounting|accounts payable|accounts receivable|bookkeeper|auditor|tax|payroll|clinical|nurse|nursing|medical|dental|doctor|pharmacist|physio|therapist|psychologist|healthcare|aged care|ndis|disability support|childcare|early childhood|teacher|educator|tutor|traffic control|labourer|laborer|carpenter|electrician|plumber|welder|mechanic|forklift|warehouse|picker|packer|driver|delivery|cleaner|cleaning|housekeep(?:er|ing)|chef|cook|kitchen|waiter|waitress|hospitality|bartender|security guard|security officer|construction|scaffold(?:er|ing)?|concreter|painter|landscap(?:er|ing)|gardener|solicitor|lawyer|paralegal|real estate|property manager)\\b",
+            "\\b(accountant|accounting|accounts payable|accounts receivable|bookkeeper|auditor|tax|payroll|clinical|nurse|nursing|medical|dental|doctor|pharmacist|physio|therapist|psychologist|healthcare|health|hospital|patient|pathology|pharmacy|radiolog(?:y|ist|rapher)|allied health|mental health|public health|biomedical|paramedic|midwife|optometrist|dietitian|support worker|social worker|youth worker|community services|nanny|babysitter|baggage handler|valet|aged care|ndis|disability support|childcare|early childhood|teacher|educator|tutor|traffic control|labourer|laborer|carpenter|electrician|plumber|welder|mechanic|forklift|warehouse|picker|packer|driver|delivery|cleaner|cleaning|housekeep(?:er|ing)|chef|cook|kitchen|waiter|waitress|hospitality|bartender|security guard|security officer|construction|scaffold(?:er|ing)?|concreter|painter|landscap(?:er|ing)|gardener|solicitor|lawyer|paralegal|real estate|property manager)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern NON_TECH_CLASSIFICATION = Pattern.compile(
+            "^(Healthcare & Medical|Accounting|Trades & Services|Construction|Hospitality & Tourism|Manufacturing, Transport & Logistics|Community Services & Development|Legal|Real Estate & Property|Sport & Recreation|Farming, Animals & Conservation|Mining, Resources & Energy)$",
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern TECH_ROLE = Pattern.compile(
@@ -96,6 +100,7 @@ public final class TriageEngine {
         String workType = safe(entry.workType());
         String rawMeta = safe(entry.rawMeta());
 
+        String cls = (jdInfo != null && jdInfo.classification() != null) ? jdInfo.classification() : "";
         String subc = (jdInfo != null && jdInfo.subclassification() != null) ? jdInfo.subclassification() : "";
         String sector = "Other";
         if (RETAIL_PRIMARY.matcher(role).find() && !RETAIL_EXCLUDE.matcher(role).find()) {
@@ -105,6 +110,7 @@ public final class TriageEngine {
         } else if (RETAIL_SALES_FALLBACK.matcher(role).find()) {
             sector = "Retail";
         } else if (!NON_TECH_DOMAIN.matcher(role).find()
+                && !(!cls.isEmpty() && NON_TECH_CLASSIFICATION.matcher(cls).find())
                 && (TECH_ROLE.matcher(role).find() || (!subc.isEmpty() && TECH_SUBC.matcher(subc).find()))) {
             sector = "Tech";
         }

@@ -32,7 +32,8 @@ const RETAIL_EXCLUDE = /\b(it|support|technology deployment|software|developer|e
 const ADMIN_PRIMARY = /\b(receptionist|admin(?:istrator|istration|istrative)?|office coordinator|data entry|secretary|guest services|front desk|team assistant|junior associate.*insurance|client support representative|workplace coordinator)\b/i;
 const ADMIN_EXCLUDE = /\b(system administrator|systems administrator|network administrator|hr systems)\b/i;
 const RETAIL_SALES_FALLBACK = /\b(retail.*sales|sales.*retail)\b/i;
-const NON_TECH_DOMAIN = /\b(accountant|accounting|accounts payable|accounts receivable|bookkeeper|auditor|tax|payroll|clinical|nurse|nursing|medical|dental|doctor|pharmacist|physio|therapist|psychologist|healthcare|aged care|ndis|disability support|childcare|early childhood|teacher|educator|tutor|traffic control|labourer|laborer|carpenter|electrician|plumber|welder|mechanic|forklift|warehouse|picker|packer|driver|delivery|cleaner|cleaning|housekeep(?:er|ing)|chef|cook|kitchen|waiter|waitress|hospitality|bartender|security guard|security officer|construction|scaffold(?:er|ing)?|concreter|painter|landscap(?:er|ing)|gardener|solicitor|lawyer|paralegal|real estate|property manager)\b/i;
+const NON_TECH_DOMAIN = /\b(accountant|accounting|accounts payable|accounts receivable|bookkeeper|auditor|tax|payroll|clinical|nurse|nursing|medical|dental|doctor|pharmacist|physio|therapist|psychologist|healthcare|health|hospital|patient|pathology|pharmacy|radiolog(?:y|ist|rapher)|allied health|mental health|public health|biomedical|paramedic|midwife|optometrist|dietitian|support worker|social worker|youth worker|community services|nanny|babysitter|baggage handler|valet|aged care|ndis|disability support|childcare|early childhood|teacher|educator|tutor|traffic control|labourer|laborer|carpenter|electrician|plumber|welder|mechanic|forklift|warehouse|picker|packer|driver|delivery|cleaner|cleaning|housekeep(?:er|ing)|chef|cook|kitchen|waiter|waitress|hospitality|bartender|security guard|security officer|construction|scaffold(?:er|ing)?|concreter|painter|landscap(?:er|ing)|gardener|solicitor|lawyer|paralegal|real estate|property manager)\b/i;
+const NON_TECH_CLASSIFICATION = /^(Healthcare & Medical|Accounting|Trades & Services|Construction|Hospitality & Tourism|Manufacturing, Transport & Logistics|Community Services & Development|Legal|Real Estate & Property|Sport & Recreation|Farming, Animals & Conservation|Mining, Resources & Energy)$/i;
 const TECH_ROLE = /\bi\.t\.|\b(?:it|software|developer|engineer|devops|sre|site reliability|sysadmin|system(?:s)? admin|network|cloud|cyber|security analyst|soc|data (?:analyst|engineer|scientist|analytics)|machine learning|ml|ai|artificial intelligence|full[- ]?stack|front[- ]?end|back[- ]?end|web dev|mobile dev|android|ios|qa|quality assurance|tester|testing|automation|service desk|help ?desk|desktop support|application support|technical support|support analyst|support technician|database|dba|sql|linux|unix|infrastructure|platform|ict|technology|tech|computer|programmer|coding|digital|scrum|agile|product (?:manager|owner|analyst)|business analyst|erp|sap|salesforce|servicenow|sharepoint|power bi|tableau|ux|ui|firmware|embedded|robotics|hardware|telecommunications)\b/i;
 const TECH_SUBC = /\b(developers|programmers|engineering - software|help desk|it support|networks|systems administration|security|testing|quality assurance|database|business\/systems analysts|web development|cloud|devops|data warehousing|architects|telecommunications|information & communication technology)\b/i;
 
@@ -81,6 +82,7 @@ export function classifyAndScore(
   const workType = entry.workType ?? 'Not specified';
   const rawMeta = entry.rawMeta ?? '';
 
+  const cls = jdInfo?.classification ?? '';
   const subc = jdInfo?.subclassification ?? '';
   let sector: Sector = 'Other';
   if (RETAIL_PRIMARY.test(role) && !RETAIL_EXCLUDE.test(role)) {
@@ -89,7 +91,11 @@ export function classifyAndScore(
     sector = 'Office Admin';
   } else if (RETAIL_SALES_FALLBACK.test(role)) {
     sector = 'Retail';
-  } else if (!NON_TECH_DOMAIN.test(role) && (TECH_ROLE.test(role) || (subc !== '' && TECH_SUBC.test(subc)))) {
+  } else if (
+    !NON_TECH_DOMAIN.test(role) &&
+    !(cls !== '' && NON_TECH_CLASSIFICATION.test(cls)) &&
+    (TECH_ROLE.test(role) || (subc !== '' && TECH_SUBC.test(subc)))
+  ) {
     sector = 'Tech';
   }
 

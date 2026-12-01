@@ -36,7 +36,11 @@ static ADMIN_EXCLUDE: LazyLock<Regex> = LazyLock::new(|| {
 static RETAIL_SALES_FALLBACK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\b(retail.*sales|sales.*retail)\b").unwrap());
 static NON_TECH_DOMAIN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(accountant|accounting|accounts payable|accounts receivable|bookkeeper|auditor|tax|payroll|clinical|nurse|nursing|medical|dental|doctor|pharmacist|physio|therapist|psychologist|healthcare|aged care|ndis|disability support|childcare|early childhood|teacher|educator|tutor|traffic control|labourer|laborer|carpenter|electrician|plumber|welder|mechanic|forklift|warehouse|picker|packer|driver|delivery|cleaner|cleaning|housekeep(?:er|ing)|chef|cook|kitchen|waiter|waitress|hospitality|bartender|security guard|security officer|construction|scaffold(?:er|ing)?|concreter|painter|landscap(?:er|ing)|gardener|solicitor|lawyer|paralegal|real estate|property manager)\b")
+    Regex::new(r"(?i)\b(accountant|accounting|accounts payable|accounts receivable|bookkeeper|auditor|tax|payroll|clinical|nurse|nursing|medical|dental|doctor|pharmacist|physio|therapist|psychologist|healthcare|health|hospital|patient|pathology|pharmacy|radiolog(?:y|ist|rapher)|allied health|mental health|public health|biomedical|paramedic|midwife|optometrist|dietitian|support worker|social worker|youth worker|community services|nanny|babysitter|baggage handler|valet|aged care|ndis|disability support|childcare|early childhood|teacher|educator|tutor|traffic control|labourer|laborer|carpenter|electrician|plumber|welder|mechanic|forklift|warehouse|picker|packer|driver|delivery|cleaner|cleaning|housekeep(?:er|ing)|chef|cook|kitchen|waiter|waitress|hospitality|bartender|security guard|security officer|construction|scaffold(?:er|ing)?|concreter|painter|landscap(?:er|ing)|gardener|solicitor|lawyer|paralegal|real estate|property manager)\b")
+        .unwrap()
+});
+static NON_TECH_CLASSIFICATION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(Healthcare & Medical|Accounting|Trades & Services|Construction|Hospitality & Tourism|Manufacturing, Transport & Logistics|Community Services & Development|Legal|Real Estate & Property|Sport & Recreation|Farming, Animals & Conservation|Mining, Resources & Energy)$")
         .unwrap()
 });
 static TECH_ROLE: LazyLock<Regex> = LazyLock::new(|| {
@@ -140,6 +144,9 @@ pub fn classify_and_score_with_profile(
         .unwrap_or("Not specified");
     let raw_meta = entry.raw_meta.as_deref().unwrap_or("");
 
+    let cls = jd_info
+        .and_then(|j| j.classification.as_deref())
+        .unwrap_or("");
     let subc = jd_info
         .and_then(|j| j.subclassification.as_deref())
         .unwrap_or("");
@@ -150,6 +157,7 @@ pub fn classify_and_score_with_profile(
     } else if RETAIL_SALES_FALLBACK.is_match(role) {
         Sector::Retail
     } else if !NON_TECH_DOMAIN.is_match(role)
+        && !(!cls.is_empty() && NON_TECH_CLASSIFICATION.is_match(cls))
         && (TECH_ROLE.is_match(role) || (!subc.is_empty() && TECH_SUBC.is_match(subc)))
     {
         Sector::Tech

@@ -1222,6 +1222,110 @@
         "fresh": true,
         "note": "Sydney (CBD/Metro corridor assumed) · Matches 5yr Sales Associate + POS/stock experience"
       }
+    },
+    {
+      "id": "other-digital-health-officer",
+      "entry": {
+        "url": "https://www.seek.com.au/job/90000022",
+        "portal": "SEEK",
+        "seekId": "90000022",
+        "company": "Sydney Local Health District",
+        "role": "Digital Health Officer",
+        "location": "Sydney NSW",
+        "workType": "Full time",
+        "posted": "2026-12-01",
+        "closes": "",
+        "rawMeta": ""
+      },
+      "jdInfo": {
+        "classification": "Healthcare & Medical"
+      },
+      "expected": {
+        "sector": "Other",
+        "resolvedLocation": "Sydney NSW",
+        "hills": false,
+        "metroCbd": true,
+        "locScore": 4.2,
+        "fitScore": 2.2,
+        "licenceRisk": false,
+        "rating": 2.6,
+        "salary": "",
+        "resumeTrack": "Retail & Admin",
+        "clMode": "quick",
+        "timing": "Posted 2026-12-01",
+        "urgent": false,
+        "fresh": true,
+        "note": "Sydney (CBD/Metro corridor assumed) · Outside target sectors (Tech / Office Admin / Retail)"
+      }
+    },
+    {
+      "id": "other-health-systems-coord",
+      "entry": {
+        "url": "https://www.seek.com.au/job/90000023",
+        "portal": "SEEK",
+        "seekId": "90000023",
+        "company": "NSW Health",
+        "role": "Health Systems Coordinator",
+        "location": "Sydney NSW",
+        "workType": "Full time",
+        "posted": "2026-12-01",
+        "closes": "",
+        "rawMeta": ""
+      },
+      "jdInfo": {},
+      "expected": {
+        "sector": "Other",
+        "resolvedLocation": "Sydney NSW",
+        "hills": false,
+        "metroCbd": true,
+        "locScore": 4.2,
+        "fitScore": 2.2,
+        "licenceRisk": false,
+        "rating": 2.6,
+        "salary": "",
+        "resumeTrack": "Retail & Admin",
+        "clMode": "quick",
+        "timing": "Posted 2026-12-01",
+        "urgent": false,
+        "fresh": true,
+        "note": "Sydney (CBD/Metro corridor assumed) · Outside target sectors (Tech / Office Admin / Retail)"
+      }
+    },
+    {
+      "id": "tech-ict-helpdesk-school",
+      "entry": {
+        "url": "https://www.seek.com.au/job/96083001",
+        "portal": "SEEK",
+        "seekId": "96083001",
+        "company": "Wenona School",
+        "role": "ICT Helpdesk Technician",
+        "location": "North Sydney, NSW",
+        "workType": "Full time",
+        "posted": "2026-12-01",
+        "closes": "",
+        "rawMeta": ""
+      },
+      "jdInfo": {
+        "classification": "Information & Communication Technology",
+        "subclassification": "Help Desk & IT Support"
+      },
+      "expected": {
+        "sector": "Tech",
+        "resolvedLocation": "North Sydney, NSW",
+        "hills": false,
+        "metroCbd": true,
+        "locScore": 4.8,
+        "fitScore": 4.4,
+        "licenceRisk": false,
+        "rating": 4.6,
+        "salary": "",
+        "resumeTrack": "IT Support",
+        "clMode": "agy",
+        "timing": "Posted 2026-12-01",
+        "urgent": false,
+        "fresh": true,
+        "note": "Direct M1 Metro Lower North Shore (0 transfers, ~38m) · Matches TFS cross-OS support + Relay Desk / Linux"
+      }
     }
   ],
   "catalogCase": {
