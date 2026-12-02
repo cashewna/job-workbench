@@ -521,8 +521,13 @@ export function ApplicationsView(props: ApplicationsViewProps) {
             <thead>
               <tr>
                 <th>
-                  <button type="button" class="th-sort" onClick={() => toggleSort('num')}>
-                    #{sortIndicator('num')}
+                  <button
+                    type="button"
+                    class="th-sort"
+                    title="Permanent tracker ID (stable for evidence folders and reports)"
+                    onClick={() => toggleSort('num')}
+                  >
+                    ID{sortIndicator('num')}
                   </button>
                 </th>
                 <th>
