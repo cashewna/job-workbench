@@ -3,7 +3,8 @@
 }
 
 :root,
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+:root[data-palette="ayu-dark"] {
   color-scheme: dark;
   --bg: #0B0E14;
   --surface: #0F131A;
@@ -44,7 +45,46 @@
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-:root[data-theme="light"] {
+:root[data-palette="ayu-mirage"] {
+  color-scheme: dark;
+  --bg: #1F2430;
+  --surface: #242936;
+  --surface-2: #2B3140;
+  --elevated: #2B3140;
+  --hover: #333A4C;
+  --border: rgba(203, 204, 198, 0.11);
+  --border-soft: rgba(203, 204, 198, 0.06);
+  --border-strong: rgba(203, 204, 198, 0.20);
+  --fg: #CCCAC2;
+  --fg-secondary: #9AA3B5;
+  --muted: #707A8C;
+  --accent: #FFCC66;
+  --accent-hover: #FFD073;
+  --accent-text: #FFD073;
+  --accent-fg: #1F2430;
+  --accent-soft: rgba(255, 204, 102, 0.13);
+  --accent-border: rgba(255, 204, 102, 0.36);
+  --selected-bg: rgba(255, 204, 102, 0.08);
+  --link: #73D0FF;
+  --link-hover: #95DEFF;
+  --tag: #5CCFE6;
+  --tag-soft: rgba(92, 207, 230, 0.14);
+  --tag-border: rgba(92, 207, 230, 0.32);
+  --success: #87D96C;
+  --success-soft: rgba(135, 217, 108, 0.12);
+  --success-border: rgba(135, 217, 108, 0.30);
+  --warning: #FFAD66;
+  --warning-soft: rgba(255, 173, 102, 0.13);
+  --warning-border: rgba(255, 173, 102, 0.32);
+  --danger: #F28779;
+  --danger-soft: rgba(242, 135, 121, 0.13);
+  --danger-border: rgba(242, 135, 121, 0.34);
+  --purple: #DFBFFF;
+  --shadow-lg: 0 20px 50px rgba(13, 16, 23, 0.65);
+}
+
+:root[data-theme="light"],
+:root[data-palette="ayu-light"] {
   color-scheme: light;
   --bg: #F8F9FA;
   --surface: #FCFCFC;
@@ -282,57 +322,49 @@ button, select, input, textarea {
 .kpi-item.warning strong { color: var(--warning); }
 .kpi-item.accent strong { color: var(--accent-text); }
 
-/* Theme Toggle */
-.theme-toggle {
-  position: relative;
+/* 3-Way Theme Segmented Switcher (Light | Mirage | Dark) */
+.theme-segmented {
   display: inline-flex;
   align-items: center;
-  flex-shrink: 0;
-  width: 52px;
-  height: 28px;
+  gap: 2px;
+  height: 34px;
   padding: 2px;
-  border-radius: 999px;
+  border-radius: 6px;
   border: 1px solid var(--border);
-  background: var(--elevated);
-  cursor: pointer;
+  background: var(--bg);
+  flex-shrink: 0;
 }
-.theme-toggle:hover { border-color: var(--border-strong); }
-.theme-toggle-track {
-  width: 100%;
-  display: flex;
+.theme-seg-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 4px;
-  pointer-events: none;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
-.theme-toggle-track-icon { width: 12px; height: 12px; opacity: 0.5; }
-.theme-toggle-thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--surface);
+.theme-seg-btn:hover {
   color: var(--fg);
-  border: 1px solid var(--border-strong);
-  display: grid;
-  place-items: center;
-  transform: translateX(0);
-  transition: transform 0.22s ease;
-  pointer-events: none;
+  background: var(--hover);
 }
-.theme-toggle[data-theme-mode="dark"] .theme-toggle-thumb {
-  transform: translateX(24px);
+.theme-seg-btn.is-active {
   background: var(--accent);
   color: var(--accent-fg);
-  border-color: transparent;
+  font-weight: 600;
 }
-.theme-toggle-icon { position: absolute; width: 12px; height: 12px; }
-.theme-toggle[data-theme-mode="light"] .theme-toggle-icon.sun { opacity: 1; }
-.theme-toggle[data-theme-mode="light"] .theme-toggle-icon.moon { opacity: 0; }
-.theme-toggle[data-theme-mode="dark"] .theme-toggle-icon.sun { opacity: 0; }
-.theme-toggle[data-theme-mode="dark"] .theme-toggle-icon.moon { opacity: 1; }
+.theme-seg-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
 
 /* Filter & Utility Subbar */
 .subbar {
@@ -1374,6 +1406,12 @@ textarea {
   }
   .topbar .btn {
     padding: 0 10px;
+  }
+  .theme-seg-label {
+    display: none;
+  }
+  .theme-seg-btn {
+    padding: 0 7px;
   }
   .subbar-filters .btn-pill {
     padding: 0 8px;

@@ -1,18 +1,20 @@
 import { For, createEffect, createMemo, createSignal } from 'solid-js';
 import type { JobRecord, ResumeFile, WorkbenchApiClient } from '@job-workbench/api-client';
 
+export type ThemePalette = 'ayu-light' | 'ayu-mirage' | 'ayu-dark';
+
 interface CommandPaletteProps {
   client: WorkbenchApiClient;
   jobs: JobRecord[];
   resumes: ResumeFile[];
-  theme: 'light' | 'dark';
+  theme: ThemePalette;
   onClose: () => void;
   onSelectJob: (job: JobRecord) => void;
   onScrape: () => void;
   onAddJob: () => void;
   onEffort: () => void;
   onSettings: () => void;
-  onToggleTheme: () => void;
+  onSelectTheme: (palette: ThemePalette) => void;
   onResetFilters: () => void;
 }
 
@@ -73,11 +75,29 @@ export function CommandPalette(props: CommandPaletteProps) {
       },
     },
     {
-      id: 'cmd-theme',
-      label: `Switch to ${props.theme === 'dark' ? 'Light' : 'Dark'} Mode`,
-      meta: 'Theme',
+      id: 'cmd-theme-light',
+      label: 'Theme: Ayu Light',
+      meta: props.theme === 'ayu-light' ? 'Active' : 'Theme',
       run: () => {
-        props.onToggleTheme();
+        props.onSelectTheme('ayu-light');
+        props.onClose();
+      },
+    },
+    {
+      id: 'cmd-theme-mirage',
+      label: 'Theme: Ayu Mirage',
+      meta: props.theme === 'ayu-mirage' ? 'Active' : 'Theme',
+      run: () => {
+        props.onSelectTheme('ayu-mirage');
+        props.onClose();
+      },
+    },
+    {
+      id: 'cmd-theme-dark',
+      label: 'Theme: Ayu Dark',
+      meta: props.theme === 'ayu-dark' ? 'Active' : 'Theme',
+      run: () => {
+        props.onSelectTheme('ayu-dark');
         props.onClose();
       },
     },

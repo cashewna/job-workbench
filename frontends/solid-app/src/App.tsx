@@ -12,7 +12,7 @@ import {
 } from '@job-workbench/api-client';
 import { AddJobModal } from './components/AddJobModal.tsx';
 import { ApplyModal } from './components/ApplyModal.tsx';
-import { CommandPalette } from './components/CommandPalette.tsx';
+import { CommandPalette, type ThemePalette } from './components/CommandPalette.tsx';
 import { EffortModal } from './components/EffortModal.tsx';
 import { IntelModal } from './components/IntelModal.tsx';
 import { JobCard } from './components/JobCard.tsx';
@@ -25,14 +25,17 @@ const TRIAGES: readonly (TriageStatus | '')[] = ['', 'Todo', 'Saved', 'Skip'];
 const PAGE_STEP = 50;
 const THEME_STORAGE_KEY = 'jw-solid-theme';
 
-function getInitialTheme(): 'light' | 'dark' {
+function getInitialTheme(): ThemePalette {
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
+    if (saved === 'ayu-light' || saved === 'ayu-mirage' || saved === 'ayu-dark') return saved;
+    if (saved === 'light') return 'ayu-light';
+    if (saved === 'mirage') return 'ayu-mirage';
+    if (saved === 'dark') return 'ayu-dark';
   } catch {
     // Ignore storage access errors in restricted contexts
   }
-  return 'dark';
+  return 'ayu-dark';
 }
 
 export function App() {
@@ -41,7 +44,7 @@ export function App() {
   );
 
   const [runtime, setRuntime] = createSignal('connecting...');
-  const [theme, setTheme] = createSignal<'light' | 'dark'>(getInitialTheme());
+  const [theme, setTheme] = createSignal<ThemePalette>(getInitialTheme());
   const [jobs, setJobs] = createSignal<JobRecord[]>([]);
   const [counts, setCounts] = createSignal<CatalogCounts | null>(null);
   const [monthApplied, setMonthApplied] = createSignal(0);
@@ -113,10 +116,11 @@ export function App() {
 
   createEffect(
     () => theme(),
-    (t) => {
-      document.documentElement.setAttribute('data-theme', t);
+    (palette) => {
+      document.documentElement.setAttribute('data-theme', palette === 'ayu-light' ? 'light' : 'dark');
+      document.documentElement.setAttribute('data-palette', palette);
       try {
-        window.localStorage.setItem(THEME_STORAGE_KEY, t);
+        window.localStorage.setItem(THEME_STORAGE_KEY, palette);
       } catch {
         // Ignore storage errors
       }
@@ -458,36 +462,58 @@ export function App() {
             + Add Job
           </button>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={theme() === 'dark' ? 'true' : 'false'}
-            aria-label={theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={theme() === 'dark' ? 'Dark mode (switch to light)' : 'Light mode (switch to dark)'}
-            class="theme-toggle"
+          <div
+            class="theme-segmented"
+            role="radiogroup"
+            aria-label="Color theme"
             data-testid="theme-toggle"
             data-theme-mode={theme()}
-            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
           >
-            <span class="theme-toggle-track" aria-hidden="true">
-              <svg class="theme-toggle-track-icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={theme() === 'ayu-light' ? 'true' : 'false'}
+              title="Ayu Light"
+              class={`theme-seg-btn${theme() === 'ayu-light' ? ' is-active' : ''}`}
+              data-testid="theme-option-ayu-light"
+              onClick={() => setTheme('ayu-light')}
+            >
+              <svg class="theme-seg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
               </svg>
-              <svg class="theme-toggle-track-icon moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <span class="theme-seg-label">Light</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={theme() === 'ayu-mirage' ? 'true' : 'false'}
+              title="Ayu Mirage"
+              class={`theme-seg-btn${theme() === 'ayu-mirage' ? ' is-active' : ''}`}
+              data-testid="theme-option-ayu-mirage"
+              onClick={() => setTheme('ayu-mirage')}
+            >
+              <svg class="theme-seg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" />
+              </svg>
+              <span class="theme-seg-label">Mirage</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={theme() === 'ayu-dark' ? 'true' : 'false'}
+              title="Ayu Dark"
+              class={`theme-seg-btn${theme() === 'ayu-dark' ? ' is-active' : ''}`}
+              data-testid="theme-option-ayu-dark"
+              onClick={() => setTheme('ayu-dark')}
+            >
+              <svg class="theme-seg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
               </svg>
-            </span>
-            <span class="theme-toggle-thumb" aria-hidden="true">
-              <svg class="theme-toggle-icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-              </svg>
-              <svg class="theme-toggle-icon moon" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-              </svg>
-            </span>
-          </button>
+              <span class="theme-seg-label">Dark</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -795,7 +821,7 @@ export function App() {
           onAddJob={() => setShowAddModal(true)}
           onEffort={() => setShowEffortModal(true)}
           onSettings={() => setShowSettingsModal(true)}
-          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+          onSelectTheme={(next) => setTheme(next)}
           onResetFilters={resetFilters}
         />
       </Show>

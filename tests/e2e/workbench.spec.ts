@@ -30,19 +30,37 @@ test.describe.serial('job-workbench cross-stack parity', () => {
     await expect(page.getByTestId('filter-sector-Tech')).toHaveClass(/btn-active/);
 
     const themeToggle = page.getByTestId('theme-toggle');
-    await expect(themeToggle).toHaveAttribute('role', 'switch');
-    const initialChecked = await themeToggle.getAttribute('aria-checked');
-    expect(initialChecked === 'true' || initialChecked === 'false').toBe(true);
-    const initialTheme = initialChecked === 'true' ? 'dark' : 'light';
-    const flippedTheme = initialChecked === 'true' ? 'light' : 'dark';
-    const flippedChecked = initialChecked === 'true' ? 'false' : 'true';
-    await expect(page.locator('html')).toHaveAttribute('data-theme', initialTheme);
-    await themeToggle.click();
-    await expect(themeToggle).toHaveAttribute('aria-checked', flippedChecked);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', flippedTheme);
-    await themeToggle.click();
-    await expect(themeToggle).toHaveAttribute('aria-checked', initialChecked!);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', initialTheme);
+    const role = await themeToggle.getAttribute('role');
+    if (role === 'radiogroup') {
+      await page.getByTestId('theme-option-ayu-light').click();
+      await expect(page.getByTestId('theme-option-ayu-light')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+      await expect(page.locator('html')).toHaveAttribute('data-palette', 'ayu-light');
+
+      await page.getByTestId('theme-option-ayu-mirage').click();
+      await expect(page.getByTestId('theme-option-ayu-mirage')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      await expect(page.locator('html')).toHaveAttribute('data-palette', 'ayu-mirage');
+
+      await page.getByTestId('theme-option-ayu-dark').click();
+      await expect(page.getByTestId('theme-option-ayu-dark')).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      await expect(page.locator('html')).toHaveAttribute('data-palette', 'ayu-dark');
+    } else {
+      await expect(themeToggle).toHaveAttribute('role', 'switch');
+      const initialChecked = await themeToggle.getAttribute('aria-checked');
+      expect(initialChecked === 'true' || initialChecked === 'false').toBe(true);
+      const initialTheme = initialChecked === 'true' ? 'dark' : 'light';
+      const flippedTheme = initialChecked === 'true' ? 'light' : 'dark';
+      const flippedChecked = initialChecked === 'true' ? 'false' : 'true';
+      await expect(page.locator('html')).toHaveAttribute('data-theme', initialTheme);
+      await themeToggle.click();
+      await expect(themeToggle).toHaveAttribute('aria-checked', flippedChecked);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', flippedTheme);
+      await themeToggle.click();
+      await expect(themeToggle).toHaveAttribute('aria-checked', initialChecked!);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', initialTheme);
+    }
 
     await page.getByTestId('filter-hills').click();
     await page.getByTestId('filter-sort').selectOption('fit');
