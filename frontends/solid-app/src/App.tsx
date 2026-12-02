@@ -15,6 +15,7 @@ import { ApplicationsView } from './components/ApplicationsView.tsx';
 import { ApplyModal } from './components/ApplyModal.tsx';
 import { CommandPalette, type ThemePalette } from './components/CommandPalette.tsx';
 import { EffortModal } from './components/EffortModal.tsx';
+import { GlossaryModal } from './components/GlossaryModal.tsx';
 import { IntelModal } from './components/IntelModal.tsx';
 import { JobCard } from './components/JobCard.tsx';
 import { JobInspector } from './components/JobInspector.tsx';
@@ -80,6 +81,7 @@ export function App() {
   });
   const [showEffortModal, setShowEffortModal] = createSignal(false);
   const [showSettingsModal, setShowSettingsModal] = createSignal(false);
+  const [showGlossaryModal, setShowGlossaryModal] = createSignal(false);
   const [profile, setProfile] = createSignal<ProfileResponse | null>(null);
   const [quickSwapJob, setQuickSwapJob] = createSignal<JobRecord | null>(null);
   const [intelJob, setIntelJob] = createSignal<JobRecord | null>(null);
@@ -274,6 +276,7 @@ export function App() {
       applyTarget().open ||
       showEffortModal() ||
       showSettingsModal() ||
+      showGlossaryModal() ||
       quickSwapJob() !== null ||
       intelJob() !== null
     );
@@ -287,6 +290,7 @@ export function App() {
     else if (showAddModal()) setShowAddModal(false);
     else if (showEffortModal()) setShowEffortModal(false);
     else if (showSettingsModal()) setShowSettingsModal(false);
+    else if (showGlossaryModal()) setShowGlossaryModal(false);
   }
 
   createEffect(
@@ -322,6 +326,12 @@ export function App() {
       if (e.key === '/') {
         e.preventDefault();
         searchInputRef?.focus();
+        return;
+      }
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setShowGlossaryModal(true);
         return;
       }
 
@@ -440,6 +450,15 @@ export function App() {
             onClick={() => setShowSettingsModal(true)}
           >
             Settings
+          </button>
+          <button
+            type="button"
+            class="btn"
+            data-testid="btn-open-glossary"
+            title="Glossary & Definitions (?)"
+            onClick={() => setShowGlossaryModal(true)}
+          >
+            Glossary
           </button>
 
           <div class="popover-wrap">
@@ -868,6 +887,7 @@ export function App() {
           onAddJob={() => setShowAddModal(true)}
           onEffort={() => setShowEffortModal(true)}
           onSettings={() => setShowSettingsModal(true)}
+          onGlossary={() => setShowGlossaryModal(true)}
           onSelectTheme={(next) => setTheme(next)}
           onResetFilters={resetFilters}
         />
@@ -918,6 +938,10 @@ export function App() {
             notify('Saved profile settings.');
           }}
         />
+      </Show>
+
+      <Show when={showGlossaryModal()}>
+        <GlossaryModal onClose={() => setShowGlossaryModal(false)} />
       </Show>
 
       <Show when={quickSwapJob()} keyed>

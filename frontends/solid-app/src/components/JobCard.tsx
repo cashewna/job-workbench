@@ -153,7 +153,12 @@ export function JobCard(props: JobCardProps) {
               {(timing) => <span class="meta-quiet">{timing()}</span>}
             </Show>
             <Show when={props.job.licenceRisk}>
-              <span class="tag tag-warn">Licence</span>
+              <span
+                class="tag tag-warn"
+                title="Job listing mentions a driver's licence or vehicle requirement — flag for public-transit commuters"
+              >
+                Licence
+              </span>
             </Show>
           </div>
 

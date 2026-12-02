@@ -15,6 +15,7 @@ interface CommandPaletteProps {
   onAddJob: () => void;
   onEffort: () => void;
   onSettings: () => void;
+  onGlossary: () => void;
   onSelectTheme: (palette: ThemePalette) => void;
   onResetFilters: () => void;
 }
@@ -91,6 +92,15 @@ export function CommandPalette(props: CommandPaletteProps) {
       run: () => {
         props.onClose();
         props.onSettings();
+      },
+    },
+    {
+      id: 'cmd-glossary',
+      label: 'Open Glossary & Definitions (?)',
+      meta: 'Help',
+      run: () => {
+        props.onClose();
+        props.onGlossary();
       },
     },
     {

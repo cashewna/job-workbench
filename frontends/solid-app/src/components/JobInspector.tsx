@@ -242,6 +242,7 @@ export function JobInspector(props: JobInspectorProps) {
                     aria-selected={activeTab() === 'intel' ? 'true' : 'false'}
                     class={`insp-tab${activeTab() === 'intel' ? ' active' : ''}`}
                     data-testid="inspector-tab-intel"
+                    title="Manually override salary, fit score (1.2-5.0), or JD summary notes; recomputes composite rating"
                     onClick={() => setActiveTab('intel')}
                   >
                     JD Intel Override
@@ -433,7 +434,12 @@ export function JobInspector(props: JobInspectorProps) {
                       <Show when={job().fresh}><span class="tag tag-fresh">Fresh</span></Show>
                       <Show when={job().urgent}><span class="tag tag-warn">Urgent</span></Show>
                       <Show when={job().licenceRisk}>
-                        <span class="tag tag-warn">Licence check</span>
+                        <span
+                          class="tag tag-warn"
+                          title="Job listing mentions a driver's licence or vehicle requirement — flag for public-transit commuters"
+                        >
+                          Licence check
+                        </span>
                       </Show>
                     </div>
                     <Show when={job().note}>
