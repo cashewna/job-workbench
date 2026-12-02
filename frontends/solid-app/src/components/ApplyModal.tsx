@@ -5,6 +5,7 @@ import {
   type ApplicationRecord,
   type JobRecord,
 } from '@job-workbench/api-client';
+import { useDialogFocus } from '../utils/dialogFocus.ts';
 
 interface ApplyModalProps {
   client: WorkbenchApiClient;
@@ -24,6 +25,8 @@ export function ApplyModal(props: ApplyModalProps) {
   const [result, setResult] = createSignal<ApplicationRecord | null>(null);
   const [errorMsg, setErrorMsg] = createSignal('');
   const [busy, setBusy] = createSignal(false);
+  let dialogRef: HTMLDivElement | undefined;
+  useDialogFocus(() => dialogRef);
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
@@ -37,7 +40,7 @@ export function ApplyModal(props: ApplyModalProps) {
       fd.set('url', props.job?.links[0]?.url || '');
       fd.set('via', via().trim());
       fd.set('appliedDate', appliedDate());
-      fd.set('scoreLabel', props.job ? `${props.job.rating.toFixed(1)}/10` : '');
+      fd.set('scoreLabel', props.job ? `${props.job.rating.toFixed(1)}/5` : '');
       fd.set('status', status().trim() || 'Applied');
       fd.set('notes', notes().trim());
       for (const file of files()) {
@@ -59,7 +62,7 @@ export function ApplyModal(props: ApplyModalProps) {
 
   return (
     <div class="modal-backdrop" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div class="modal" data-testid="modal-apply" role="dialog" aria-modal="true" aria-label="Log Application">
+      <div ref={dialogRef} class="modal" data-testid="modal-apply" role="dialog" aria-modal="true" aria-label="Log Application">
         <div class="modal-head">
           <div>
             <h2>Log Application + Evidence</h2>
@@ -155,6 +158,7 @@ export function ApplyModal(props: ApplyModalProps) {
             <input
               id="apply-evidence-input"
               type="file"
+              accept=".png,.jpg,.jpeg,.pdf,.webp,.txt"
               multiple
               data-testid="apply-evidence-files"
               onChange={(e) => setFiles(Array.from(e.currentTarget.files ?? []))}
@@ -196,8 +200,13 @@ export function ApplyModal(props: ApplyModalProps) {
               <button type="button" class="btn" onClick={() => props.onClose()}>
                 Close
               </button>
-              <button type="submit" class="btn btn-success" data-testid="btn-submit-apply" disabled={busy()}>
-                Submit Application
+              <button
+                type="submit"
+                class="btn btn-success"
+                data-testid="btn-submit-apply"
+                disabled={busy() || result() !== null}
+              >
+                {busy() ? 'Submitting...' : result() ? 'Logged' : 'Submit Application'}
               </button>
             </div>
           </div>

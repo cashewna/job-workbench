@@ -4,6 +4,7 @@ import {
   type EffortPdfResponse,
   type EffortReportResponse,
 } from '@job-workbench/api-client';
+import { useDialogFocus } from '../utils/dialogFocus.ts';
 
 interface EffortModalProps {
   client: WorkbenchApiClient;
@@ -19,6 +20,8 @@ export function EffortModal(props: EffortModalProps) {
   const [listOnly, setListOnly] = createSignal(false);
   const [errorMsg, setErrorMsg] = createSignal('');
   const [busy, setBusy] = createSignal(false);
+  let dialogRef: HTMLDivElement | undefined;
+  useDialogFocus(() => dialogRef);
 
   async function loadReport(qFrom = from(), qTo = to()) {
     setBusy(true);
@@ -56,7 +59,7 @@ export function EffortModal(props: EffortModalProps) {
 
   return (
     <div class="modal-backdrop" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div class="modal" data-testid="modal-effort" role="dialog" aria-modal="true" aria-label={props.heading || 'Job Search Effort Report'}>
+      <div ref={dialogRef} class="modal" data-testid="modal-effort" role="dialog" aria-modal="true" aria-label={props.heading || 'Job Search Effort Report'}>
         <div class="modal-head">
           <div>
             <h2>{props.heading || 'Job Search Effort Report'} &amp; PDF</h2>
@@ -141,10 +144,20 @@ export function EffortModal(props: EffortModalProps) {
           {(meta) => (
             <div class="notice-box ok">
               <div class="btn-row" style={{ 'justify-content': 'space-between' }}>
-                <span data-testid="effort-pdf-meta">
-                  Compiled {meta().filename} ({(meta().sizeBytes / 1024).toFixed(1)} KiB · underLimit:{' '}
-                  {String(meta().underLimit)} · listOnly: {String(meta().listOnly)} · fallbackApplied:{' '}
-                  {String(meta().fallbackApplied)})
+                <span data-testid="effort-pdf-meta" class="effort-meta-badges">
+                  <span>
+                    Compiled <strong>{meta().filename}</strong> ({(meta().sizeBytes / 1024).toFixed(1)} KiB)
+                  </span>
+                  <span class={`tag ${meta().underLimit ? 'tag-fresh' : 'tag-warn'}`}>
+                    {meta().underLimit ? 'Under 3 MiB' : 'Over 3 MiB'}
+                  </span>
+                  <Show when={meta().listOnly}>
+                    <span class="tag tag-tracker">List only</span>
+                  </Show>
+                  <Show when={meta().fallbackApplied}>
+                    <span class="tag tag-warn">Fallback layout</span>
+                  </Show>
+                  <span class="sr-only">underLimit: {String(meta().underLimit)}</span>
                 </span>
                 <a
                   class="btn btn-primary"

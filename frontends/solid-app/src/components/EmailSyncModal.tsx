@@ -5,6 +5,7 @@ import {
   type EmailSyncApplyResponse,
   type EmailSyncPreviewResponse,
 } from '@job-workbench/api-client';
+import { useDialogFocus } from '../utils/dialogFocus.ts';
 
 interface EmailSyncModalProps {
   source: 'gmail' | 'stalwart';
@@ -21,6 +22,8 @@ export function EmailSyncModal(props: EmailSyncModalProps) {
   const [preview, setPreview] = createSignal<EmailSyncPreviewResponse | null>(null);
   const [selectedUpdateIds, setSelectedUpdateIds] = createSignal<number[]>([]);
   const [selectedInsertIndices, setSelectedInsertIndices] = createSignal<number[]>([]);
+  let dialogRef: HTMLDivElement | undefined;
+  useDialogFocus(() => dialogRef, { onEscape: () => props.onClose() });
 
   let reqSeq = 0;
 
@@ -105,6 +108,7 @@ export function EmailSyncModal(props: EmailSyncModalProps) {
   return (
     <div class="modal-backdrop" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
       <div
+        ref={dialogRef}
         class="modal sync-modal"
         data-testid="modal-email-sync"
         role="dialog"

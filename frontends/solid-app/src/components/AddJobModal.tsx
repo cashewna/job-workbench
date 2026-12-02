@@ -5,6 +5,7 @@ import {
   type JdIntelPayload,
   type JobRecord,
 } from '@job-workbench/api-client';
+import { useDialogFocus } from '../utils/dialogFocus.ts';
 
 interface AddJobModalProps {
   client: WorkbenchApiClient;
@@ -23,6 +24,8 @@ export function AddJobModal(props: AddJobModalProps) {
   const [lookupMsg, setLookupMsg] = createSignal('');
   const [errorMsg, setErrorMsg] = createSignal('');
   const [busy, setBusy] = createSignal(false);
+  let dialogRef: HTMLDivElement | undefined;
+  useDialogFocus(() => dialogRef);
 
   async function handleLookup() {
     if (!url().trim()) {
@@ -92,7 +95,7 @@ export function AddJobModal(props: AddJobModalProps) {
 
   return (
     <div class="modal-backdrop" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div class="modal" data-testid="modal-add-job" role="dialog" aria-modal="true" aria-label="Add Job">
+      <div ref={dialogRef} class="modal" data-testid="modal-add-job" role="dialog" aria-modal="true" aria-label="Add Job">
         <div class="modal-head">
           <div>
             <h2>Add Job / SEEK Lookup</h2>

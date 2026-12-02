@@ -3,6 +3,7 @@ import {
   WorkbenchApiClient,
   type JobRecord,
 } from '@job-workbench/api-client';
+import { useDialogFocus } from '../utils/dialogFocus.ts';
 
 interface IntelModalProps {
   client: WorkbenchApiClient;
@@ -13,10 +14,12 @@ interface IntelModalProps {
 
 export function IntelModal(props: IntelModalProps) {
   const [salaryLabel, setSalaryLabel] = createSignal(props.job.salary || '');
-  const [jdSummary, setJdSummary] = createSignal('');
+  const [jdSummary, setJdSummary] = createSignal(props.job.note || '');
   const [fitScoreOvr, setFitScoreOvr] = createSignal(String(props.job.fitScore));
   const [errorMsg, setErrorMsg] = createSignal('');
   const [busy, setBusy] = createSignal(false);
+  let dialogRef: HTMLDivElement | undefined;
+  useDialogFocus(() => dialogRef);
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
@@ -40,7 +43,7 @@ export function IntelModal(props: IntelModalProps) {
 
   return (
     <div class="modal-backdrop" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div class="modal" data-testid="modal-intel" role="dialog" aria-modal="true" aria-label="JD Intelligence">
+      <div ref={dialogRef} class="modal" data-testid="modal-intel" role="dialog" aria-modal="true" aria-label="JD Intelligence">
         <div class="modal-head">
           <div>
             <h2>JD Intelligence & Score Override</h2>

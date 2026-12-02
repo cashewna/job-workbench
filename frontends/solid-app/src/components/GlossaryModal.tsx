@@ -1,10 +1,11 @@
-import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal } from 'solid-js';
 import {
   GLOSSARY_CATEGORIES,
   GLOSSARY_ENTRIES,
   filterGlossaryEntries,
   type GlossaryCategory,
 } from '../glossary.ts';
+import { useDialogFocus } from '../utils/dialogFocus.ts';
 
 interface GlossaryModalProps {
   onClose: () => void;
@@ -13,14 +14,10 @@ interface GlossaryModalProps {
 export function GlossaryModal(props: GlossaryModalProps) {
   const [query, setQuery] = createSignal('');
   const [category, setCategory] = createSignal<'all' | GlossaryCategory>('all');
+  let dialogRef: HTMLDivElement | undefined;
   let searchRef: HTMLInputElement | undefined;
 
-  createEffect(
-    () => true,
-    () => {
-      requestAnimationFrame(() => searchRef?.focus());
-    },
-  );
+  useDialogFocus(() => dialogRef, { initialFocus: () => searchRef });
 
   const filtered = createMemo(() =>
     filterGlossaryEntries(GLOSSARY_ENTRIES, query(), category()),
@@ -29,6 +26,7 @@ export function GlossaryModal(props: GlossaryModalProps) {
   return (
     <div class="modal-backdrop" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
       <div
+        ref={dialogRef}
         class="modal glossary-modal"
         data-testid="modal-glossary"
         role="dialog"

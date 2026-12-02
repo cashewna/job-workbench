@@ -7,6 +7,7 @@ import {
   templateForJob,
   type QuickSwapTemplateKey,
 } from '@job-workbench/quick-apply';
+import { useDialogFocus } from '../utils/dialogFocus.ts';
 
 interface QuickSwapDrawerProps {
   job: JobRecord;
@@ -24,6 +25,8 @@ export function QuickSwapDrawer(props: QuickSwapDrawerProps) {
   const [pitch, setPitch] = createSignal(
     buildQuickPitch(initialTpl, props.job.company, props.job.role, props.job.location, props.profile),
   );
+  let drawerRef: HTMLElement | undefined;
+  useDialogFocus(() => drawerRef);
 
   createEffect(
     () => [props.job, props.profile] as const,
@@ -52,7 +55,7 @@ export function QuickSwapDrawer(props: QuickSwapDrawerProps) {
 
   return (
     <div class="drawer-backdrop" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
-      <aside class="drawer" data-testid="drawer-quick-swap" aria-label="Quick-Swap Cover Letter">
+      <aside ref={drawerRef} class="drawer" data-testid="drawer-quick-swap" role="dialog" aria-modal="true" aria-label="Quick-Swap Cover Letter">
         <div class="modal-head">
           <div>
             <h2>Quick-Swap Kit</h2>

@@ -77,6 +77,15 @@ export function ApplicationsView(props: ApplicationsViewProps) {
 
   let reqSeq = 0;
 
+  createEffect(
+    () => syncNotice(),
+    (msg) => {
+      if (!msg) return;
+      const id = window.setTimeout(() => setSyncNotice(''), 6000);
+      return () => window.clearTimeout(id);
+    },
+  );
+
   async function loadApplications(qFrom = from(), qTo = to()) {
     const seq = ++reqSeq;
     setLoading(true);
@@ -305,8 +314,16 @@ export function ApplicationsView(props: ApplicationsViewProps) {
 
       <Show when={syncNotice()}>
         {(msg) => (
-          <div class="sync-notice" data-testid="sync-notice">
-            {msg()}
+          <div class="sync-notice" data-testid="sync-notice" role="status">
+            <span>{msg()}</span>
+            <button
+              type="button"
+              class="btn btn-xs btn-ghost"
+              aria-label="Dismiss notice"
+              onClick={() => setSyncNotice('')}
+            >
+              ×
+            </button>
           </div>
         )}
       </Show>
@@ -389,17 +406,29 @@ export function ApplicationsView(props: ApplicationsViewProps) {
               aria-label="Sankey funnel of job applications sent to outcomes"
             >
               <For each={sankey().ribbons}>
-                {(ribbon) => (
-                  <path
-                    d={ribbon.path}
-                    class={`sankey-ribbon tone-${ribbon.tone}${bucketFilter() === ribbon.filterKey ? ' is-active' : ''}`}
-                    onClick={() =>
-                      setBucketFilter((prev) => (prev === ribbon.filterKey ? '' : ribbon.filterKey))
-                    }
-                  >
-                    <title>{`${ribbon.label} (${ribbon.pct}%)`}</title>
-                  </path>
-                )}
+                {(ribbon) => {
+                  const toggle = () =>
+                    setBucketFilter((prev) => (prev === ribbon.filterKey ? '' : ribbon.filterKey));
+                  return (
+                    <path
+                      d={ribbon.path}
+                      class={`sankey-ribbon tone-${ribbon.tone}${bucketFilter() === ribbon.filterKey ? ' is-active' : ''}`}
+                      tabindex={0}
+                      role="button"
+                      aria-label={`Filter by ${ribbon.label} (${ribbon.pct}%)`}
+                      aria-pressed={bucketFilter() === ribbon.filterKey ? 'true' : 'false'}
+                      onClick={toggle}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggle();
+                        }
+                      }}
+                    >
+                      <title>{`${ribbon.label} (${ribbon.pct}%)`}</title>
+                    </path>
+                  );
+                }}
               </For>
 
               <rect
@@ -429,9 +458,21 @@ export function ApplicationsView(props: ApplicationsViewProps) {
                     <g
                       class={`sankey-node tone-${node.tone}${bucketFilter() === node.filterKey ? ' is-active' : ''}`}
                       data-testid={`sankey-node-${node.id}`}
+                      tabindex={0}
+                      role="button"
+                      aria-label={`Filter by ${fullLabel}`}
+                      aria-pressed={bucketFilter() === node.filterKey ? 'true' : 'false'}
                       onClick={() =>
                         setBucketFilter((prev) => (prev === node.filterKey ? '' : node.filterKey))
                       }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setBucketFilter((prev) =>
+                            prev === node.filterKey ? '' : node.filterKey,
+                          );
+                        }
+                      }}
                     >
                       <rect
                         x={node.x}
@@ -542,9 +583,19 @@ export function ApplicationsView(props: ApplicationsViewProps) {
                         return (
                           <g
                             class={`monthly-bar-group${isSelected() ? ' is-active' : ''}`}
+                            tabindex={0}
+                            role="button"
+                            aria-label={`Filter by ${pt.month}: ${pt.sent} sent`}
+                            aria-pressed={isSelected() ? 'true' : 'false'}
                             onClick={() =>
                               setMonthFilter((prev) => (prev === pt.month ? '' : pt.month))
                             }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setMonthFilter((prev) => (prev === pt.month ? '' : pt.month));
+                              }
+                            }}
                           >
                             <title>
                               {`${pt.month}: ${pt.sent} sent (${pt.pending} pending, ${pt.progressed} interview/offer, ${pt.rejected} rejected)${pt.evaluated ? `, ${pt.evaluated} evaluated` : ''}`}
@@ -587,6 +638,26 @@ export function ApplicationsView(props: ApplicationsViewProps) {
                 );
               })()}
             </svg>
+            <div class="chart-legend" aria-label="Monthly chart legend">
+              <span class="chart-legend-item">
+                <span class="chart-legend-swatch pending" aria-hidden="true" />
+                Pending
+              </span>
+              <span class="chart-legend-item">
+                <span class="chart-legend-swatch progressed" aria-hidden="true" />
+                Interview / Offer
+              </span>
+              <span class="chart-legend-item">
+                <span class="chart-legend-swatch rejected" aria-hidden="true" />
+                Rejected
+              </span>
+              <Show when={includeEvaluated()}>
+                <span class="chart-legend-item">
+                  <span class="chart-legend-swatch evaluated" aria-hidden="true" />
+                  Evaluated
+                </span>
+              </Show>
+            </div>
           </Show>
         </section>
       </div>
@@ -596,6 +667,30 @@ export function ApplicationsView(props: ApplicationsViewProps) {
           <div class="btn-row">
             <h3 style={{ margin: 0 }}>Application Log</h3>
             <span class="meta-count">{filteredRows().length} shown</span>
+            <Show when={bucketFilter()}>
+              {(bf) => (
+                <button
+                  type="button"
+                  class="filter-chip"
+                  onClick={() => setBucketFilter('')}
+                  aria-label={`Remove outcome filter ${bf()}`}
+                >
+                  Outcome: {bf()} ×
+                </button>
+              )}
+            </Show>
+            <Show when={monthFilter()}>
+              {(mf) => (
+                <button
+                  type="button"
+                  class="filter-chip"
+                  onClick={() => setMonthFilter('')}
+                  aria-label={`Remove month filter ${mf()}`}
+                >
+                  Month: {mf()} ×
+                </button>
+              )}
+            </Show>
             <Show when={bucketFilter() || monthFilter() || search()}>
               <button
                 type="button"
@@ -623,7 +718,7 @@ export function ApplicationsView(props: ApplicationsViewProps) {
           <table class="effort-table apps-table" data-testid="applications-table">
             <thead>
               <tr>
-                <th>
+                <th aria-sort={sortKey() === 'num' ? (sortAsc() ? 'ascending' : 'descending') : 'none'}>
                   <button
                     type="button"
                     class="th-sort"
@@ -633,22 +728,22 @@ export function ApplicationsView(props: ApplicationsViewProps) {
                     ID{sortIndicator('num')}
                   </button>
                 </th>
-                <th>
+                <th aria-sort={sortKey() === 'date' ? (sortAsc() ? 'ascending' : 'descending') : 'none'}>
                   <button type="button" class="th-sort" onClick={() => toggleSort('date')}>
                     Date{sortIndicator('date')}
                   </button>
                 </th>
-                <th>
+                <th aria-sort={sortKey() === 'company' ? (sortAsc() ? 'ascending' : 'descending') : 'none'}>
                   <button type="button" class="th-sort" onClick={() => toggleSort('company')}>
                     Company{sortIndicator('company')}
                   </button>
                 </th>
-                <th>
+                <th aria-sort={sortKey() === 'role' ? (sortAsc() ? 'ascending' : 'descending') : 'none'}>
                   <button type="button" class="th-sort" onClick={() => toggleSort('role')}>
                     Role{sortIndicator('role')}
                   </button>
                 </th>
-                <th>
+                <th aria-sort={sortKey() === 'status' ? (sortAsc() ? 'ascending' : 'descending') : 'none'}>
                   <button type="button" class="th-sort" onClick={() => toggleSort('status')}>
                     Status{sortIndicator('status')}
                   </button>
@@ -657,7 +752,17 @@ export function ApplicationsView(props: ApplicationsViewProps) {
               </tr>
             </thead>
             <tbody>
-              <For each={filteredRows()}>
+              <Show
+                when={filteredRows().length > 0}
+                fallback={
+                  <tr>
+                    <td colspan={6} class="table-empty-cell">
+                      No applications match the active filters.
+                    </td>
+                  </tr>
+                }
+              >
+                <For each={filteredRows()}>
                 {(item) => {
                   const bucket = () => classifyOutcome(item.status);
                   return (
@@ -715,6 +820,7 @@ export function ApplicationsView(props: ApplicationsViewProps) {
                   );
                 }}
               </For>
+              </Show>
             </tbody>
           </table>
         </div>

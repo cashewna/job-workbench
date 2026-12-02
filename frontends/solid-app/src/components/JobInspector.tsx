@@ -46,10 +46,20 @@ export function JobInspector(props: JobInspectorProps) {
   const [savingIntel, setSavingIntel] = createSignal(false);
   const [intelError, setIntelError] = createSignal('');
 
+  let lastJobId: string | undefined;
+  let lastProfile: ProfileResponse | null | undefined;
+
   createEffect(
     () => [props.job, props.profile] as const,
     ([job, prof]) => {
-      if (!job) return;
+      if (!job) {
+        lastJobId = undefined;
+        return;
+      }
+      if (job.id === lastJobId && prof === lastProfile) return;
+      lastJobId = job.id;
+      lastProfile = prof;
+
       const tpl = templateForJob(job);
       setTemplateKey(tpl);
       setPitch(buildQuickPitch(tpl, job.company, job.role, job.location, prof));
@@ -505,7 +515,7 @@ export function JobInspector(props: JobInspectorProps) {
                     title="Open Quick-Swap drawer (Q)"
                     onClick={() => props.onOpenQuickSwap(job())}
                   >
-                    Drawer
+                    Pop Out Kit
                   </button>
                   <button
                     type="button"
@@ -513,7 +523,7 @@ export function JobInspector(props: JobInspectorProps) {
                     title="Open JD Intel modal (I)"
                     onClick={() => props.onOpenIntel(job())}
                   >
-                    Modal Intel
+                    Pop Out Intel
                   </button>
                   <button
                     type="button"

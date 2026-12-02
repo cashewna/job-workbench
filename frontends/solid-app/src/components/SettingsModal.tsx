@@ -4,6 +4,7 @@ import {
   type ProfileResponse,
   type ProfileSettingsUpdateRequest,
 } from '@job-workbench/api-client';
+import { useDialogFocus } from '../utils/dialogFocus.ts';
 
 interface SettingsModalProps {
   client: WorkbenchApiClient;
@@ -33,6 +34,8 @@ export function SettingsModal(props: SettingsModalProps) {
   );
   const [busy, setBusy] = createSignal(false);
   const [errorMsg, setErrorMsg] = createSignal('');
+  let dialogRef: HTMLDivElement | undefined;
+  useDialogFocus(() => dialogRef);
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
@@ -58,7 +61,7 @@ export function SettingsModal(props: SettingsModalProps) {
 
   return (
     <div class="modal-backdrop" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div class="modal" data-testid="modal-settings" role="dialog" aria-modal="true" aria-label="Profile Settings">
+      <div ref={dialogRef} class="modal" data-testid="modal-settings" role="dialog" aria-modal="true" aria-label="Profile Settings">
         <div class="modal-head">
           <div>
             <h2>Profile &amp; Rubric Settings</h2>

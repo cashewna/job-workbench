@@ -1,5 +1,6 @@
 import { For, createEffect, createMemo, createSignal } from 'solid-js';
 import type { JobRecord, ResumeFile, WorkbenchApiClient } from '@job-workbench/api-client';
+import { useDialogFocus } from '../utils/dialogFocus.ts';
 
 export type ThemePalette = 'ayu-light' | 'ayu-mirage' | 'ayu-dark';
 
@@ -30,14 +31,10 @@ interface PaletteItem {
 export function CommandPalette(props: CommandPaletteProps) {
   const [query, setQuery] = createSignal('');
   const [activeIndex, setActiveIndex] = createSignal(0);
+  let dialogRef: HTMLDivElement | undefined;
   let inputRef: HTMLInputElement | undefined;
 
-  createEffect(
-    () => true,
-    () => {
-      inputRef?.focus();
-    },
-  );
+  useDialogFocus(() => dialogRef, { initialFocus: () => inputRef });
 
   const actionItems = createMemo<PaletteItem[]>(() => [
     {
@@ -207,6 +204,7 @@ export function CommandPalette(props: CommandPaletteProps) {
       onClick={(e) => e.target === e.currentTarget && props.onClose()}
     >
       <div
+        ref={dialogRef}
         class="cmd-dialog"
         role="dialog"
         aria-modal="true"

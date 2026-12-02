@@ -53,7 +53,15 @@ export function JobCard(props: JobCardProps) {
       class={`job-card${props.selected ? ' is-selected' : ''}${props.job.triageStatus === 'Skip' ? ' is-skipped' : ''}`}
       data-testid="job-card"
       data-job-id={props.job.id}
+      tabindex={0}
+      aria-selected={props.selected ? 'true' : 'false'}
       onClick={() => props.onSelect?.(props.job)}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          props.onSelect?.(props.job);
+        }
+      }}
     >
       <div class={`score-box ${scoreClass()}`}>
         <div class="score-val">{props.job.rating.toFixed(1)}</div>

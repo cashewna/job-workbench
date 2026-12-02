@@ -65,6 +65,7 @@ export function App() {
   const [triage, setTriage] = createSignal<TriageStatus | ''>('');
   const [portal, setPortal] = createSignal('');
   const [search, setSearch] = createSignal('');
+  const [debouncedSearch, setDebouncedSearch] = createSignal('');
   const [sort, setSort] = createSignal<JobSort>('rating');
   const [pageLimit, setPageLimit] = createSignal(PAGE_STEP);
 
@@ -151,6 +152,14 @@ export function App() {
     }
   }
 
+  createEffect(
+    () => search(),
+    (q) => {
+      const id = window.setTimeout(() => setDebouncedSearch(q), 180);
+      return () => window.clearTimeout(id);
+    },
+  );
+
   const filterParams = createMemo(() => ({
     sector: sector() || undefined,
     hills: hills() || undefined,
@@ -159,7 +168,7 @@ export function App() {
     urgent: urgent() || undefined,
     triage: triage() || undefined,
     portal: portal() || undefined,
-    search: search().trim() || undefined,
+    search: debouncedSearch().trim() || undefined,
     sort: sort(),
     limit: pageLimit() + 1,
   }));
@@ -265,6 +274,7 @@ export function App() {
     setTriage('');
     setPortal('');
     setSearch('');
+    setDebouncedSearch('');
     setSort('rating');
     setPageLimit(PAGE_STEP);
   }
@@ -316,6 +326,7 @@ export function App() {
       }
 
       if (anyOverlayOpen()) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -323,15 +334,17 @@ export function App() {
         return;
       }
 
-      if (e.key === '/') {
-        e.preventDefault();
-        searchInputRef?.focus();
-        return;
-      }
-
       if (e.key === '?') {
         e.preventDefault();
         setShowGlossaryModal(true);
+        return;
+      }
+
+      if (activeView() !== 'queue') return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef?.focus();
         return;
       }
 
@@ -345,11 +358,25 @@ export function App() {
       if (key === 'j' || e.key === 'ArrowDown') {
         e.preventDefault();
         const next = list[Math.min(list.length - 1, idx + 1)];
-        if (next) setSelectedJobId(next.id);
+        if (next) {
+          setSelectedJobId(next.id);
+          window.requestAnimationFrame(() =>
+            document
+              .querySelector<HTMLElement>(`[data-job-id="${CSS.escape(next.id)}"]`)
+              ?.scrollIntoView({ block: 'nearest' }),
+          );
+        }
       } else if (key === 'k' || e.key === 'ArrowUp') {
         e.preventDefault();
         const prev = list[Math.max(0, idx - 1)];
-        if (prev) setSelectedJobId(prev.id);
+        if (prev) {
+          setSelectedJobId(prev.id);
+          window.requestAnimationFrame(() =>
+            document
+              .querySelector<HTMLElement>(`[data-job-id="${CSS.escape(prev.id)}"]`)
+              ?.scrollIntoView({ block: 'nearest' }),
+          );
+        }
       } else if (key === 's') {
         e.preventDefault();
         void handleTriage(current.id, 'Saved');
@@ -388,6 +415,7 @@ export function App() {
             <button
               type="button"
               class={`view-tab${activeView() === 'queue' ? ' is-active' : ''}`}
+              aria-current={activeView() === 'queue' ? 'page' : undefined}
               data-testid="nav-queue"
               onClick={() => setActiveView('queue')}
             >
@@ -396,6 +424,7 @@ export function App() {
             <button
               type="button"
               class={`view-tab${activeView() === 'analytics' ? ' is-active' : ''}`}
+              aria-current={activeView() === 'analytics' ? 'page' : undefined}
               data-testid="nav-analytics"
               onClick={() => setActiveView('analytics')}
             >
@@ -500,6 +529,8 @@ export function App() {
             </div>
           </div>
 
+          <span class="topbar-divider" aria-hidden="true" />
+
           <button
             type="button"
             class="btn btn-primary"
@@ -508,6 +539,8 @@ export function App() {
           >
             + Add Job
           </button>
+
+          <span class="topbar-divider" aria-hidden="true" />
 
           <div
             class="theme-segmented"
@@ -704,6 +737,7 @@ export function App() {
                   <button
                     type="button"
                     class={`btn btn-pill${sector() === item ? ' btn-active' : ''}`}
+                    aria-pressed={sector() === item ? 'true' : 'false'}
                     data-testid={testId}
                     onClick={() => {
                       setSector(item);
@@ -725,6 +759,7 @@ export function App() {
                   <button
                     type="button"
                     class={`btn btn-pill${triage() === item ? ' btn-active' : ''}`}
+                    aria-pressed={triage() === item ? 'true' : 'false'}
                     data-testid={testId}
                     onClick={() => {
                       setTriage(item);
@@ -742,6 +777,7 @@ export function App() {
             <button
               type="button"
               class={`btn btn-pill${hills() ? ' btn-active' : ''}`}
+              aria-pressed={hills() ? 'true' : 'false'}
               data-testid="filter-hills"
               onClick={() => {
                 setHills((v) => !v);
@@ -753,6 +789,7 @@ export function App() {
             <button
               type="button"
               class={`btn btn-pill${metroCbd() ? ' btn-active' : ''}`}
+              aria-pressed={metroCbd() ? 'true' : 'false'}
               data-testid="filter-metroCbd"
               onClick={() => {
                 setMetroCbd((v) => !v);
@@ -764,6 +801,7 @@ export function App() {
             <button
               type="button"
               class={`btn btn-pill${fresh() ? ' btn-active' : ''}`}
+              aria-pressed={fresh() ? 'true' : 'false'}
               data-testid="filter-fresh"
               onClick={() => {
                 setFresh((v) => !v);
@@ -775,6 +813,7 @@ export function App() {
             <button
               type="button"
               class={`btn btn-pill${urgent() ? ' btn-active' : ''}`}
+              aria-pressed={urgent() ? 'true' : 'false'}
               data-testid="filter-urgent"
               onClick={() => {
                 setUrgent((v) => !v);
