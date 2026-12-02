@@ -1471,6 +1471,16 @@ textarea {
   font-weight: 500;
   font-family: var(--sans);
 }
+.sankey-label-mid {
+  font-size: 11px;
+  font-weight: 600;
+}
+.sankey-label-pill {
+  fill: var(--surface);
+  fill-opacity: 0.94;
+  stroke: var(--border-strong);
+  stroke-width: 1px;
+}
 .sankey-ribbon {
   fill-opacity: 0.34;
   cursor: pointer;
@@ -1483,7 +1493,7 @@ textarea {
 .sankey-node {
   cursor: pointer;
 }
-.sankey-node.is-active rect {
+.sankey-node.is-active rect:first-of-type {
   stroke: var(--fg);
   stroke-width: 1.5px;
 }

@@ -4,8 +4,10 @@ import {
   buildSankeyLayout,
   classifyOutcome,
   computeFunnelMetrics,
+  matchesSankeyFilter,
   type ApplicationAnalyticsRow,
   type OutcomeBucket,
+  type SankeyFilterKey,
 } from '../analytics.ts';
 import { EmailSyncModal } from './EmailSyncModal.tsx';
 
@@ -67,7 +69,7 @@ export function ApplicationsView(props: ApplicationsViewProps) {
   const [savingIds, setSavingIds] = createSignal<number[]>([]);
 
   const [includeEvaluated, setIncludeEvaluated] = createSignal(false);
-  const [bucketFilter, setBucketFilter] = createSignal<OutcomeBucket | ''>('');
+  const [bucketFilter, setBucketFilter] = createSignal<SankeyFilterKey | ''>('');
   const [monthFilter, setMonthFilter] = createSignal('');
   const [search, setSearch] = createSignal('');
   const [sortKey, setSortKey] = createSignal<SortKey>('date');
@@ -138,8 +140,8 @@ export function ApplicationsView(props: ApplicationsViewProps) {
 
   const sankey = createMemo(() =>
     buildSankeyLayout(metrics(), {
-      width: 640,
-      height: 240,
+      width: 720,
+      height: 260,
       includeEvaluated: includeEvaluated(),
     }),
   );
@@ -161,7 +163,7 @@ export function ApplicationsView(props: ApplicationsViewProps) {
     const asc = sortAsc();
 
     const list = rows().filter((r) => {
-      if (bFilter && classifyOutcome(r.status) !== bFilter) return false;
+      if (bFilter && !matchesSankeyFilter(classifyOutcome(r.status), bFilter)) return false;
       if (mFilter && !r.date.startsWith(mFilter)) return false;
       if (
         q &&
@@ -382,7 +384,7 @@ export function ApplicationsView(props: ApplicationsViewProps) {
             <svg
               class="sankey-svg"
               data-testid="chart-sankey"
-              viewBox="0 0 640 240"
+              viewBox="0 0 720 260"
               role="img"
               aria-label="Sankey funnel of job applications sent to outcomes"
             >
@@ -390,9 +392,9 @@ export function ApplicationsView(props: ApplicationsViewProps) {
                 {(ribbon) => (
                   <path
                     d={ribbon.path}
-                    class={`sankey-ribbon tone-${ribbon.tone}${bucketFilter() === ribbon.bucket ? ' is-active' : ''}`}
+                    class={`sankey-ribbon tone-${ribbon.tone}${bucketFilter() === ribbon.filterKey ? ' is-active' : ''}`}
                     onClick={() =>
-                      setBucketFilter((prev) => (prev === ribbon.bucket ? '' : ribbon.bucket))
+                      setBucketFilter((prev) => (prev === ribbon.filterKey ? '' : ribbon.filterKey))
                     }
                   >
                     <title>{`${ribbon.label} (${ribbon.pct}%)`}</title>
@@ -419,31 +421,60 @@ export function ApplicationsView(props: ApplicationsViewProps) {
               </text>
 
               <For each={sankey().nodes}>
-                {(node) => (
-                  <g
-                    class={`sankey-node tone-${node.tone}${bucketFilter() === node.bucket ? ' is-active' : ''}`}
-                    onClick={() =>
-                      setBucketFilter((prev) => (prev === node.bucket ? '' : node.bucket))
-                    }
-                  >
-                    <rect
-                      x={node.x}
-                      y={node.y}
-                      width={node.width}
-                      height={node.height}
-                      rx="2"
-                    />
-                    <text
-                      x={node.x + node.width + 10}
-                      y={node.y + node.height / 2}
-                      text-anchor="start"
-                      dominant-baseline="middle"
-                      class="sankey-label"
+                {(node) => {
+                  const fullLabel = `${node.label} (${node.pct}%)`;
+                  const pillW = Math.max(112, fullLabel.length * 6.8 + 14);
+                  const midX = node.x + node.width / 2;
+                  return (
+                    <g
+                      class={`sankey-node tone-${node.tone}${bucketFilter() === node.filterKey ? ' is-active' : ''}`}
+                      data-testid={`sankey-node-${node.id}`}
+                      onClick={() =>
+                        setBucketFilter((prev) => (prev === node.filterKey ? '' : node.filterKey))
+                      }
                     >
-                      {`${node.label} (${node.pct}%)`}
-                    </text>
-                  </g>
-                )}
+                      <rect
+                        x={node.x}
+                        y={node.y}
+                        width={node.width}
+                        height={node.height}
+                        rx="2"
+                      />
+                      <Show
+                        when={node.labelAnchor === 'above'}
+                        fallback={
+                          <text
+                            x={node.x + node.width + 10}
+                            y={node.y + node.height / 2}
+                            text-anchor="start"
+                            dominant-baseline="middle"
+                            class="sankey-label"
+                          >
+                            {fullLabel}
+                          </text>
+                        }
+                      >
+                        <rect
+                          x={midX - pillW / 2}
+                          y={node.y - 21}
+                          width={pillW}
+                          height={17}
+                          rx="4"
+                          class="sankey-label-pill"
+                        />
+                        <text
+                          x={midX}
+                          y={node.y - 12}
+                          text-anchor="middle"
+                          dominant-baseline="middle"
+                          class="sankey-label sankey-label-mid"
+                        >
+                          {fullLabel}
+                        </text>
+                      </Show>
+                    </g>
+                  );
+                }}
               </For>
             </svg>
           </Show>
