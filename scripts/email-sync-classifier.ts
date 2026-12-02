@@ -79,10 +79,21 @@ const STATUS_RANK: Record<string, number> = {
 };
 
 const NOISE_SENDER_RE =
-  /jobalerts?-noreply@linkedin\.com|updates-noreply@linkedin\.com|jobalert\.indeed\.com|match\.indeed\.com|aws marketplace|amazon web services|unsw student|transport\.nsw\.gov\.au|github|ente\.io|virgin australia|zip\.co|linux foundation|wang\.market|barrel titor|outside@sender\.example/i;
+  /jobalerts?-noreply@linkedin\.com|updates-noreply@linkedin\.com|jobalert\.indeed\.com|match\.indeed\.com|aws marketplace|amazon web services|unsw student|transport\.nsw\.gov\.au|github|ente\.io|virgin australia|zip\.co|linux foundation|wang\.market|barrel titor|outside@sender\.example|snug\.com|echo realty|coders for causes/i;
 
 const NOISE_SUBJECT_RE =
   /new activity in jobs you applied|strong applicant|new jobs for|job alert|profile is being discovered|thank you for joining|please verify your email|billing statement|product update:|canceled:|cancelled:|alias test|inbound test|deliver test|forward-to-gmail|recovery codes|new login to|opal card|program leave|transport concession|sa-help/i;
+
+const DOMAIN_COMPANY_ALIASES: Record<string, string> = {
+  tafensw: 'TAFE NSW',
+  uts: 'UTS',
+  apgworkforce: 'APG Workforce',
+  ashdownpeople: 'Ashdown People',
+  westrecruitment: 'West Recruitment',
+  geniusrecruitment: 'Genius Recruitment',
+  talentconnect: 'Talent Connect Australia',
+  microsoft: 'Microsoft',
+};
 
 const OFFER_RE =
   /\b(?:offer of employment|pleased to offer you|formal offer|letter of offer|congratulations on your offer)\b/i;
@@ -142,7 +153,7 @@ function senderDomainCompany(from: string): string {
   const meaningful = parts.filter((p) => !ignore.has(p));
   if (meaningful.length === 0) return '';
   const root = meaningful[0]!;
-  return root.toUpperCase() === root ? root : root.charAt(0).toUpperCase() + root.slice(1);
+  return DOMAIN_COMPANY_ALIASES[root] || (root.toUpperCase() === root ? root : root.charAt(0).toUpperCase() + root.slice(1));
 }
 
 function inferVia(from: string, subject: string): string {
@@ -184,9 +195,9 @@ function extractCompanyAndRole(
     }
   }
 
-  // 2. ATS / direct body patterns
+  // 2. ATS / direct body patterns (bounded within one sentence to avoid cross-sentence capture)
   if (!role || !company) {
-    const bodyWith = text.match(/position of (.+?) with ([^.!?\n]+?)(?:\.|,|!|\s+Your application|\s+The panel|\s+We)/i);
+    const bodyWith = text.match(/position of ([^.!?\n]{2,100}?) with ([^.!?\n]{2,80}?)(?:\.|,|!|\s+Your application|\s+The panel|\s+We)/i);
     if (bodyWith) {
       role ||= cleanEntity(bodyWith[1]!);
       company ||= cleanEntity(bodyWith[2]!);
@@ -194,7 +205,7 @@ function extractCompanyAndRole(
   }
 
   if (!role || !company) {
-    const roleWithin = text.match(/application for the (.+?) role within ([^.!?\n]+)/i);
+    const roleWithin = text.match(/application for the ([^.!?\n]{2,100}?) role within ([^.!?\n]{2,80})/i);
     if (roleWithin) {
       role ||= cleanEntity(roleWithin[1]!);
       company ||= cleanEntity(roleWithin[2]!);
@@ -203,24 +214,30 @@ function extractCompanyAndRole(
 
   if (!role) {
     const roleInPos =
-      text.match(/apply(?:ing)? (?:in )?to the (.+?) position/i) ||
-      text.match(/application for (?:the )?(.+?) (?:position|with us|has been)/i) ||
-      text.match(/(?:received|submitted) (?:your )?application for (?:the )?(.+?)(?:\.|!|\s+within|\s+with|\s+at|$)/i);
+      text.match(/applying to the ([^.!?\n]{2,100}?) position at ([^.!?\n]{2,60}?)(?:!|\.|,|$)/i) ||
+      text.match(/apply(?:ing)? (?:in )?to the ([^.!?\n]{2,100}?) position/i) ||
+      text.match(/application for (?:the\s+position\s+of\s+|the\s+)?([^.!?\n]{2,100}?)(?:\s+role\s+on\s+seek\b|\s+on\s+seek\b|\s+and\s+are\s+assessing\b|\s+role\b|\s+position\b|\s+with us\b|\s+has been\b|\.|!|$)/i) ||
+      text.match(/(?:received|submitted) (?:your )?application for (?:the\s+position\s+of\s+|the\s+)?([^.!?\n]{2,100}?)(?:\s+role\b|\.|!|\s+within|\s+with|\s+at|$)/i);
     if (roleInPos) {
       role = cleanEntity(roleInPos[1]!);
+      if (roleInPos[2] && !company) company = cleanEntity(roleInPos[2]!);
     }
   }
 
   // 3. Subject fallbacks
+  if (!company && /tafe nsw/i.test(subject + ' ' + from)) {
+    company = 'TAFE NSW';
+    const tafeRole =
+      subject.match(/Invite to Interview\s*[–-]\s*(.+)/i) ||
+      subject.match(/^(.+?)\s*-\s*\d{4,}\s*-\s*Interview Invitation/i);
+    if (tafeRole) role ||= cleanEntity(tafeRole[1]!);
+  }
+
   if (!company) {
     const thankFrom = subject.match(/Thank You (?:from|for applying to) ([^!|]+)/i);
     if (thankFrom) company = cleanEntity(thankFrom[1]!);
-  }
-
-  if (!company && /tafe nsw/i.test(subject + ' ' + from)) {
-    company = 'TAFE NSW';
-    const tafeRole = subject.match(/Invite to Interview\s*[–-]\s*(.+)/i);
-    if (tafeRole) role ||= cleanEntity(tafeRole[1]!);
+    const barCompany = subject.match(/Thank you for your application\s*\|\s*(.+)/i);
+    if (!company && barCompany) company = cleanEntity(barCompany[1]!);
   }
 
   if (!company && /customerservice\.nsw\.gov\.au/i.test(from)) {
@@ -237,7 +254,11 @@ function extractCompanyAndRole(
 
   if (!company) {
     const name = senderDisplayName(from);
-    if (name && !/noreply|no-reply|admin|careers|recruitment|talent|people|applications|madalin|clinton|dean/i.test(name)) {
+    if (
+      name &&
+      !name.includes('@') &&
+      !/noreply|no-reply|admin|careers|recruitment|talent|people|applications|madalin|clinton|dean/i.test(name)
+    ) {
       company = cleanEntity(name.replace(/\b(?:Careers|Recruiting|Recruitment|Applications)\b/gi, ''));
     }
   }
@@ -247,8 +268,7 @@ function extractCompanyAndRole(
   }
 
   if (!role) {
-    const subjRole = subject.match(/Application Outcome\s*-\s*(.+)/i) ||
-      subject.match(/Thank you for your application\s*\|\s*(.+)/i);
+    const subjRole = subject.match(/Application Outcome\s*-\s*(.+)/i);
     role = subjRole ? cleanEntity(subjRole[1]!) : cleanEntity(subject);
   }
 
@@ -261,20 +281,29 @@ export function classifyEmail(raw: RawEmailMessage): ClassifiedApplicationEmail 
     return null;
   }
 
-  const text = normalizePlainText(`${raw.subject} ${raw.body}`);
+  const bodyText = normalizePlainText(raw.body);
+  if (/\brental application\b/i.test(bodyText)) {
+    return null;
+  }
+
+  // Strip conditional ATS status explanations (e.g. Microsoft iCIMS "If you see the job moved to an Archived state...")
+  const textForOutcome = normalizePlainText(`${raw.subject} ${bodyText}`).replace(
+    /if you see the job moved to an archived state[\s\S]{0,240}?not selected for the role\.?/gi,
+    ' ',
+  );
   let status: SyncStatus | null = null;
 
-  if (OFFER_RE.test(text)) status = 'Offer';
-  else if (INTERVIEW_RE.test(text)) status = 'Interview';
-  else if (SCREENING_RE.test(text)) status = 'Screening';
-  else if (REJECTED_RE.test(text)) status = 'Rejected';
-  else if (WITHDRAWN_RE.test(text)) status = 'Withdrawn';
-  else if (APPLIED_RE.test(text)) status = 'Applied';
+  if (OFFER_RE.test(textForOutcome)) status = 'Offer';
+  else if (INTERVIEW_RE.test(textForOutcome)) status = 'Interview';
+  else if (SCREENING_RE.test(textForOutcome)) status = 'Screening';
+  else if (REJECTED_RE.test(textForOutcome)) status = 'Rejected';
+  else if (WITHDRAWN_RE.test(textForOutcome)) status = 'Withdrawn';
+  else if (APPLIED_RE.test(textForOutcome)) status = 'Applied';
 
   if (!status) return null;
 
-  const { company, role } = extractCompanyAndRole(raw.from, raw.subject, normalizePlainText(raw.body));
-  const snippet = normalizePlainText(raw.body).slice(0, 180);
+  const { company, role } = extractCompanyAndRole(raw.from, raw.subject, bodyText);
+  const snippet = bodyText.slice(0, 180);
 
   return {
     source: raw.source,
@@ -305,13 +334,21 @@ function companiesMatch(a: string, b: string): boolean {
   if (!na || !nb) return false;
   if (na === nb) return true;
   if (na.length >= 3 && nb.length >= 3 && (na.includes(nb) || nb.includes(na))) return true;
+  const ca = na.replace(/\s+/g, '');
+  const cb = nb.replace(/\s+/g, '');
+  if (ca.length >= 5 && cb.length >= 5 && (ca === cb || ca.includes(cb) || cb.includes(ca))) {
+    return true;
+  }
   return false;
 }
+
+const GENERIC_ROLE_RE = /^(?:thank you for (?:applying|your application)|application (?:received|update|outcome))/i;
 
 function rolesRoughlyMatch(a: string, b: string): boolean {
   const na = normKey(a);
   const nb = normKey(b);
   if (!na || !nb) return true;
+  if (GENERIC_ROLE_RE.test(a.trim()) || GENERIC_ROLE_RE.test(b.trim())) return true;
   if (na.includes(nb) || nb.includes(na)) return true;
   const ta = new Set(na.split(' ').filter((w) => w.length > 2));
   const tb = new Set(nb.split(' ').filter((w) => w.length > 2));

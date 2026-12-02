@@ -296,4 +296,97 @@ describe('deduplicateEvents and reconcileWithDatabase', () => {
     expect(plan.inserts[0]!.status).toBe('Interview');
     expect(plan.alreadyTracked).toBe(2);
   });
+
+  test('ignores Microsoft iCIMS archived-state boilerplate, rentals, and extracts TAFE/APG/UTS/TalentConnect cleanly', () => {
+    const ms = classifyEmail(
+      msg({
+        source: 'gmail',
+        date: '2025-03-23',
+        from: 'Microsoft Recruiting <do-not-reply@jobs.microsoft.com>',
+        subject: 'Thank you for your Application!',
+        body: 'Hi, Krishna, Thank you for applying to the Data Center Technician (Job number:1807466) position at Microsoft! You can view your application status updates through your Action Center. If you see the job moved to an Archived state, that means the position is either no longer open, you withdrew from consideration, or you were not selected for the role.',
+      }),
+    );
+    expect(ms).not.toBeNull();
+    expect(ms!.status).toBe('Applied');
+    expect(ms!.company).toBe('Microsoft');
+    expect(ms!.role).toContain('Data Center Technician');
+
+    const tafePageUp = classifyEmail(
+      msg({
+        source: 'gmail',
+        date: '2026-07-15',
+        from: 'TAFE NSW Careers <MADALIN.ADAMS-1155@mail.pageuppeople.com>',
+        subject: 'Business Systems Support Helpdesk Officer - 504359 - Interview Invitation',
+        body: 'Dear Krishna, Thank you for your application for the position of Business Systems Support Helpdesk Officer. Congratulations, your application has been carefully reviewed and we warmly invite you to attend an Interview. This Assessment Task will be included in a separate email over the next few business days, along with your invitation email.',
+      }),
+    );
+    expect(tafePageUp).not.toBeNull();
+    expect(tafePageUp!.status).toBe('Interview');
+    expect(tafePageUp!.company).toBe('TAFE NSW');
+    expect(tafePageUp!.role).toBe('Business Systems Support Helpdesk Officer');
+
+    expect(
+      classifyEmail(
+        msg({
+          from: 'Echo Realty via Snug.com <notifications@snug.com>',
+          subject: 'Application Unsuccessful: 211/187-191 Parramatta Road, Camperdown',
+          body: 'Unfortunately, on this occasion, your rental application was unsuccessful.',
+        }),
+      ),
+    ).toBeNull();
+
+    expect(
+      classifyEmail(
+        msg({
+          from: 'Coders for Causes <hello@codersforcauses.org>',
+          subject: 'Coders for Causes 2024 Winter Projects - Application Result',
+          body: 'Your application outcome for Winter Projects.',
+        }),
+      ),
+    ).toBeNull();
+
+    const apg = classifyEmail(
+      msg({
+        date: '2026-07-07',
+        from: '"ops-support@apgworkforce.com.au" <ops-support@apgworkforce.com.au>',
+        subject: 'Thank you for your Application',
+        body: 'Thank you for your application for the Administration Officer - Government role on Seek and are assessing your experience and qualifications.',
+      }),
+    );
+    expect(apg).not.toBeNull();
+    expect(apg!.company).toBe('APG Workforce');
+    expect(apg!.role).toBe('Administration Officer - Government');
+
+    const uts = classifyEmail(
+      msg({
+        date: '2025-02-28',
+        from: '"christopher.concepcion@uts.edu.au" <christopher.concepcion@uts.edu.au>',
+        subject: 'Thank you for your Application',
+        body: 'We received your application for the Support Analyst role.',
+      }),
+    );
+    expect(uts).not.toBeNull();
+    expect(uts!.company).toBe('UTS');
+
+    const talent = classifyEmail(
+      msg({
+        date: '2026-07-07',
+        from: '"chloe@talentconnect.au" <noreply@jobadder.com>',
+        subject: 'Thank you for your application | Talent Connect Australia',
+        body: 'Thank you for your application.',
+      }),
+    );
+    const dbRows: ExistingApplicationRow[] = [
+      { id: 42, appliedDate: '2025-03-23', company: 'Microsoft', role: 'Data Center Technician (1807466)', status: 'Applied' },
+      { id: 55, appliedDate: '2026-07-16', company: 'TAFE NSW', role: 'Business Systems Support Helpdesk Officer', status: 'Applied' },
+      { id: 60, appliedDate: '2026-07-07', company: 'Talent Connect Australia', role: 'IT Support', status: 'Applied' },
+    ];
+    const plan = reconcileWithDatabase([ms!, tafePageUp!, talent!], dbRows);
+    expect(plan.updates.map((u) => [u.existingId, u.fromStatus, u.toStatus])).toEqual([
+      [55, 'Applied', 'Interview'],
+    ]);
+    expect(plan.inserts.length).toBe(0);
+    expect(plan.alreadyTracked).toBe(2);
+  });
 });
