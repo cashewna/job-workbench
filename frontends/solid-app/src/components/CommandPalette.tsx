@@ -10,6 +10,7 @@ interface CommandPaletteProps {
   theme: ThemePalette;
   onClose: () => void;
   onSelectJob: (job: JobRecord) => void;
+  onSelectView: (view: 'queue' | 'analytics') => void;
   onScrape: () => void;
   onAddJob: () => void;
   onEffort: () => void;
@@ -38,6 +39,24 @@ export function CommandPalette(props: CommandPaletteProps) {
   );
 
   const actionItems = createMemo<PaletteItem[]>(() => [
+    {
+      id: 'cmd-view-queue',
+      label: 'View: Triage Queue',
+      meta: 'View',
+      run: () => {
+        props.onSelectView('queue');
+        props.onClose();
+      },
+    },
+    {
+      id: 'cmd-view-analytics',
+      label: 'View: Applications & Analytics',
+      meta: 'View',
+      run: () => {
+        props.onSelectView('analytics');
+        props.onClose();
+      },
+    },
     {
       id: 'cmd-add-job',
       label: 'Add Job / SEEK Lookup',

@@ -122,10 +122,20 @@ export function ApplyModal(props: ApplyModalProps) {
               <input
                 id="apply-status-input"
                 class="input"
+                list="apply-status-presets"
                 data-testid="apply-status"
                 value={status()}
                 onInput={(e) => setStatus(e.currentTarget.value)}
               />
+              <datalist id="apply-status-presets">
+                <option value="Applied" />
+                <option value="Evaluated" />
+                <option value="Screening" />
+                <option value="Interview" />
+                <option value="Offer" />
+                <option value="Rejected" />
+                <option value="Withdrawn" />
+              </datalist>
             </div>
           </div>
 

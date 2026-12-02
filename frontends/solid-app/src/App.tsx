@@ -11,6 +11,7 @@ import {
   type TriageStatus,
 } from '@job-workbench/api-client';
 import { AddJobModal } from './components/AddJobModal.tsx';
+import { ApplicationsView } from './components/ApplicationsView.tsx';
 import { ApplyModal } from './components/ApplyModal.tsx';
 import { CommandPalette, type ThemePalette } from './components/CommandPalette.tsx';
 import { EffortModal } from './components/EffortModal.tsx';
@@ -67,6 +68,9 @@ export function App() {
   const [pageLimit, setPageLimit] = createSignal(PAGE_STEP);
 
   const [selectedJobId, setSelectedJobId] = createSignal<string | null>(null);
+  const [activeView, setActiveView] = createSignal<'queue' | 'analytics'>('queue');
+  const [analyticsRefreshTick, setAnalyticsRefreshTick] = createSignal(0);
+  const [totalApplications, setTotalApplications] = createSignal(0);
   const [openMenu, setOpenMenu] = createSignal<'none' | 'export' | 'resumes'>('none');
   const [showCommandPalette, setShowCommandPalette] = createSignal(false);
   const [showAddModal, setShowAddModal] = createSignal(false);
@@ -179,8 +183,18 @@ export function App() {
     }
   }
 
+  async function loadApplicationCount() {
+    try {
+      const report = await client.getEffort('2000-01-01', '2099-12-31');
+      setTotalApplications(report.total);
+    } catch {
+      // Ignore count fetch error when backend is offline
+    }
+  }
+
   void loadHealth();
   void loadProfile();
+  void loadApplicationCount();
 
   createEffect(
     () => filterParams(),
@@ -357,12 +371,27 @@ export function App() {
       <header class="topbar">
         <div class="topbar-left">
           <h1 class="brand-title">job-workbench</h1>
-          <span
-            class={`runtime-pill${runtime() === 'offline' ? ' is-offline' : ''}`}
-            data-testid="runtime-badge"
-          >
+          <span class="sr-only" data-testid="runtime-badge">
             {runtime()}
           </span>
+          <nav class="view-tabs" aria-label="Workspace views">
+            <button
+              type="button"
+              class={`view-tab${activeView() === 'queue' ? ' is-active' : ''}`}
+              data-testid="nav-queue"
+              onClick={() => setActiveView('queue')}
+            >
+              Queue
+            </button>
+            <button
+              type="button"
+              class={`view-tab${activeView() === 'analytics' ? ' is-active' : ''}`}
+              data-testid="nav-analytics"
+              onClick={() => setActiveView('analytics')}
+            >
+              Applications{totalApplications() > 0 ? ` (${totalApplications()})` : ''}
+            </button>
+          </nav>
         </div>
 
         <div class="topbar-right">
@@ -516,7 +545,17 @@ export function App() {
         </div>
       </header>
 
-      <section class="subbar" aria-label="Job filters and resumes">
+      <Show
+        when={activeView() === 'queue'}
+        fallback={
+          <ApplicationsView
+            client={client}
+            refreshTick={analyticsRefreshTick()}
+            onOpenLogApply={() => setApplyTarget({ open: true, job: null })}
+          />
+        }
+      >
+        <section class="subbar" aria-label="Job filters and resumes">
         <div class="subbar-row subbar-utility">
           <div class="kpi-strip">
             <span class="kpi-item">
@@ -806,6 +845,7 @@ export function App() {
           onNotify={notify}
         />
       </div>
+      </Show>
 
       <Show when={showCommandPalette()}>
         <CommandPalette
@@ -814,7 +854,11 @@ export function App() {
           resumes={resumes()}
           theme={theme()}
           onClose={() => setShowCommandPalette(false)}
-          onSelectJob={(job) => setSelectedJobId(job.id)}
+          onSelectJob={(job) => {
+            setSelectedJobId(job.id);
+            setActiveView('queue');
+          }}
+          onSelectView={(view) => setActiveView(view)}
           onScrape={() => void handleScrape()}
           onAddJob={() => setShowAddModal(true)}
           onEffort={() => setShowEffortModal(true)}
@@ -844,6 +888,8 @@ export function App() {
           onClose={() => setApplyTarget({ open: false, job: null })}
           onLogged={() => {
             void loadCatalog();
+            void loadApplicationCount();
+            setAnalyticsRefreshTick((n) => n + 1);
           }}
         />
       </Show>
