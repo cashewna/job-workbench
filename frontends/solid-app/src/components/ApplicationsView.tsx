@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
-import type { EffortRow, WorkbenchApiClient } from '@job-workbench/api-client';
+import type { EmailSyncApplyResponse, EffortRow, WorkbenchApiClient } from '@job-workbench/api-client';
 import {
   buildSankeyLayout,
   classifyOutcome,
@@ -7,11 +7,13 @@ import {
   type ApplicationAnalyticsRow,
   type OutcomeBucket,
 } from '../analytics.ts';
+import { EmailSyncModal } from './EmailSyncModal.tsx';
 
 interface ApplicationsViewProps {
   client: WorkbenchApiClient;
   refreshTick: number;
   onOpenLogApply: () => void;
+  onApplicationsChanged?: () => void;
 }
 
 type SortKey = 'num' | 'date' | 'company' | 'role' | 'status';
@@ -49,6 +51,8 @@ export function ApplicationsView(props: ApplicationsViewProps) {
   const [rows, setRows] = createSignal<EffortRow[]>([]);
   const [loading, setLoading] = createSignal(true);
   const [errorMsg, setErrorMsg] = createSignal('');
+  const [syncSource, setSyncSource] = createSignal<'gmail' | 'stalwart' | null>(null);
+  const [syncNotice, setSyncNotice] = createSignal('');
 
   const [includeEvaluated, setIncludeEvaluated] = createSignal(false);
   const [bucketFilter, setBucketFilter] = createSignal<OutcomeBucket | ''>('');
@@ -224,6 +228,28 @@ export function ApplicationsView(props: ApplicationsViewProps) {
           >
             {loading() ? 'Loading...' : 'Refresh'}
           </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            data-testid="btn-sync-gmail"
+            onClick={() => {
+              setSyncNotice('');
+              setSyncSource('gmail');
+            }}
+          >
+            Sync Gmail
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            data-testid="btn-sync-stalwart"
+            onClick={() => {
+              setSyncNotice('');
+              setSyncSource('stalwart');
+            }}
+          >
+            Sync Stalwart
+          </button>
           <a
             class="btn btn-sm"
             href={props.client.trackerMdUrl()}
@@ -240,6 +266,14 @@ export function ApplicationsView(props: ApplicationsViewProps) {
           </button>
         </div>
       </div>
+
+      <Show when={syncNotice()}>
+        {(msg) => (
+          <div class="sync-notice" data-testid="sync-notice">
+            {msg()}
+          </div>
+        )}
+      </Show>
 
       <Show when={errorMsg()}>
         {(msg) => <div class="error-banner">{msg()}</div>}
@@ -598,6 +632,25 @@ export function ApplicationsView(props: ApplicationsViewProps) {
           </table>
         </div>
       </section>
+
+      <Show when={syncSource()}>
+        {(src) => (
+          <EmailSyncModal
+            source={src()}
+            client={props.client}
+            onClose={() => setSyncSource(null)}
+            onApplied={(res: EmailSyncApplyResponse) => {
+              const label = src() === 'gmail' ? 'Gmail' : 'Stalwart';
+              setSyncSource(null);
+              setSyncNotice(
+                `Synced ${label}: ${res.appliedUpdates} status update${res.appliedUpdates === 1 ? '' : 's'}, ${res.appliedInserts} new application${res.appliedInserts === 1 ? '' : 's'}.`,
+              );
+              void loadApplications(from(), to());
+              props.onApplicationsChanged?.();
+            }}
+          />
+        )}
+      </Show>
     </main>
   );
 }

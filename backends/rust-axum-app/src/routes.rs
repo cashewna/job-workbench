@@ -1,5 +1,8 @@
 use crate::config::WorkbenchConfig;
-use crate::db::{AddJobInputPayload, CreateApplicationInput, EvidenceRecord, WorkbenchRepository};
+use crate::db::{
+    AddJobInputPayload, CreateApplicationInput, EmailSyncInsertInput, EmailSyncUpdateInput,
+    EvidenceRecord, WorkbenchRepository,
+};
 use crate::domain::exporters::{to_jobs_csv, to_tracker_markdown};
 use crate::domain::profile::{ProfileOverrides, ReportPreset};
 use crate::domain::triage::classify_and_score_with_profile;
@@ -327,6 +330,8 @@ pub fn build_router(state: AppState) -> Router {
             get(get_application_evidence),
         )
         .route("/api/effort", get(get_effort))
+        .route("/api/sync/emails/preview", post(post_sync_emails_preview))
+        .route("/api/sync/emails/apply", post(post_sync_emails_apply))
         .route("/api/effort-pdf", post(post_effort_pdf))
         .route("/api/effort-pdf/{filename}", get(get_effort_pdf))
         .route("/api/resumes/{filename}", get(get_resume))
@@ -1506,4 +1511,179 @@ async fn get_export_jobs_csv(State(state): State<AppState>) -> Result<Response, 
         .header(header::CONTENT_TYPE, "text/csv; charset=utf-8")
         .body(Body::from(csv))
         .map_err(|e| ApiError::internal("INTERNAL_ERROR", format!("Response build error: {e}")))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EmailSyncPreviewRequest {
+    source: String,
+    #[serde(default)]
+    since: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EmailSyncApplyRequest {
+    #[serde(default)]
+    updates: Vec<EmailSyncUpdateInput>,
+    #[serde(default)]
+    inserts: Vec<EmailSyncInsertInput>,
+}
+
+fn resolve_sync_script_path() -> Result<PathBuf, ApiError> {
+    if let Ok(raw) = std::env::var("WORKBENCH_SYNC_SCRIPT") {
+        let p = PathBuf::from(raw.trim());
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        let candidate = cwd.join("scripts/sync-email-applications.ts");
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let mut dir = exe.parent().map(Path::to_path_buf);
+        for _ in 0..6 {
+            if let Some(d) = dir {
+                let candidate = d.join("scripts/sync-email-applications.ts");
+                if candidate.is_file() {
+                    return Ok(candidate);
+                }
+                dir = d.parent().map(Path::to_path_buf);
+            } else {
+                break;
+            }
+        }
+    }
+    Err(ApiError::internal(
+        "SYNC_SCRIPT_NOT_FOUND",
+        "Could not locate scripts/sync-email-applications.ts. Set WORKBENCH_SYNC_SCRIPT or run from the repository root.",
+    ))
+}
+
+async fn post_sync_emails_preview(
+    State(state): State<AppState>,
+    Json(body): Json<EmailSyncPreviewRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let source = body.source.trim().to_ascii_lowercase();
+    if source != "gmail" && source != "stalwart" && source != "all" {
+        return Err(ApiError::bad_request(
+            "INVALID_SYNC_SOURCE",
+            "source must be one of: gmail, stalwart, all",
+        ));
+    }
+
+    let since = body
+        .since
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    if let Some(ref s) = since
+        && !ISO_DATE_RE.is_match(s)
+    {
+        return Err(ApiError::bad_request(
+            "INVALID_SINCE_DATE",
+            "since must be YYYY-MM-DD",
+        ));
+    }
+
+    let script_path = resolve_sync_script_path()?;
+    let bun_bin = std::env::var("WORKBENCH_BUN_BIN")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "bun".to_string());
+    let db_path = state.config.db_path.clone();
+    let profile_dir = state.config.profile_dir.clone();
+
+    let parsed = tokio::task::spawn_blocking(move || -> Result<Value, ApiError> {
+        let mut cmd = std::process::Command::new(&bun_bin);
+        cmd.arg(&script_path)
+            .arg("--dry-run")
+            .arg("--json")
+            .arg("--db")
+            .arg(&db_path);
+
+        if source == "gmail" {
+            cmd.arg("--gmail-only");
+        } else if source == "stalwart" {
+            cmd.arg("--stalwart-only");
+        }
+
+        if let Some(ref s) = since {
+            cmd.arg("--since").arg(s);
+        }
+
+        if let Some(ref pd) = profile_dir {
+            cmd.arg("--gmail-env").arg(pd.join("gmail.env"));
+            cmd.arg("--stalwart-env").arg(pd.join("stalwart.env"));
+        }
+
+        let output = cmd.output().map_err(|e| {
+            ApiError::service_unavailable(
+                "EMAIL_SYNC_FAILED",
+                format!("Failed running email sync runner ({bun_bin}): {e}"),
+            )
+        })?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            let msg = if !stderr.is_empty() {
+                stderr
+            } else if !stdout.is_empty() {
+                stdout
+            } else {
+                format!("Email sync failed with exit status {}", output.status)
+            };
+            return Err(ApiError::service_unavailable("EMAIL_SYNC_FAILED", msg));
+        }
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        serde_json::from_str::<Value>(stdout.trim()).map_err(|e| {
+            ApiError::internal(
+                "EMAIL_SYNC_PARSE_ERROR",
+                format!("Failed parsing email sync preview JSON: {e}"),
+            )
+        })
+    })
+    .await
+    .map_err(|e| ApiError::internal("INTERNAL_ERROR", format!("Email sync task panicked: {e}")))??;
+
+    Ok(Json(parsed))
+}
+
+async fn post_sync_emails_apply(
+    State(state): State<AppState>,
+    Json(body): Json<EmailSyncApplyRequest>,
+) -> Result<Json<Value>, ApiError> {
+    for u in &body.updates {
+        if u.existing_id <= 0 || u.to_status.trim().is_empty() {
+            return Err(ApiError::bad_request(
+                "INVALID_SYNC_UPDATE",
+                "Each update requires existingId > 0 and non-empty toStatus",
+            ));
+        }
+    }
+    for ins in &body.inserts {
+        if ins.company.trim().is_empty()
+            || ins.role.trim().is_empty()
+            || ins.status.trim().is_empty()
+            || !ISO_DATE_RE.is_match(ins.date.trim())
+        {
+            return Err(ApiError::bad_request(
+                "INVALID_SYNC_INSERT",
+                "Each insert requires YYYY-MM-DD date and non-empty company, role, and status",
+            ));
+        }
+    }
+
+    let repo = state.repo.clone();
+    let updates = body.updates;
+    let inserts = body.inserts;
+    let result = run_blocking(move || repo.apply_email_sync(&updates, &inserts)).await?;
+    Ok(Json(json!(result)))
 }

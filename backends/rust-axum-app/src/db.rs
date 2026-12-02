@@ -13,7 +13,7 @@ use crate::domain::url::{
 use chrono::Utc;
 use regex::Regex;
 use rusqlite::{Connection, OptionalExtension, params};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
@@ -22,6 +22,44 @@ use std::sync::{Arc, LazyLock, Mutex};
 const MIGRATION_V1_SQL: &str = include_str!("../../../db/migrations/V1__init.sql");
 const MIGRATION_V2_SQL: &str = include_str!("../../../db/migrations/V2__profile_settings.sql");
 static REF_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\bRef:\s*([A-Za-z0-9._-]+)").unwrap());
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmailSyncUpdateInput {
+    pub existing_id: i64,
+    #[serde(default)]
+    pub from_status: String,
+    pub to_status: String,
+    pub event_date: String,
+    #[serde(default)]
+    pub sources: Vec<String>,
+    #[serde(default)]
+    pub subject: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmailSyncInsertInput {
+    pub date: String,
+    pub company: String,
+    pub role: String,
+    pub status: String,
+    #[serde(default)]
+    pub via: String,
+    #[serde(default)]
+    pub sources: Vec<String>,
+    #[serde(default)]
+    pub subject: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmailSyncApplyResult {
+    pub applied_updates: usize,
+    pub applied_inserts: usize,
+    pub updated_ids: Vec<i64>,
+    pub inserted_ids: Vec<i64>,
+}
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1489,5 +1527,195 @@ impl WorkbenchRepository {
             report_footer: input.report_footer.clone(),
             updated_at: Some(updated_at),
         })
+    }
+
+    pub fn apply_email_sync(
+        &self,
+        updates: &[EmailSyncUpdateInput],
+        inserts: &[EmailSyncInsertInput],
+    ) -> Result<EmailSyncApplyResult, String> {
+        let now = now_iso();
+        let mut guard = self.conn.lock().map_err(|e| format!("DB lock poisoned: {e}"))?;
+        let tx = guard
+            .transaction()
+            .map_err(|e| format!("Begin apply_email_sync tx failed: {e}"))?;
+
+        let mut updated_ids = Vec::new();
+        for u in updates {
+            let changes = tx
+                .execute(
+                    "UPDATE applications SET status = ?1, updated_at = ?2 WHERE id = ?3",
+                    params![u.to_status.trim(), &now, u.existing_id],
+                )
+                .map_err(|e| format!("Update application #{} failed: {e}", u.existing_id))?;
+
+            if changes > 0 {
+                let src_label = if u.sources.is_empty() {
+                    "email".to_string()
+                } else {
+                    u.sources.join("+")
+                };
+                let note: String = format!("{src_label}: {}", u.subject.trim())
+                    .chars()
+                    .take(240)
+                    .collect();
+                let from_status = if u.from_status.trim().is_empty() {
+                    "-"
+                } else {
+                    u.from_status.trim()
+                };
+                tx.execute(
+                    "INSERT INTO status_events (application_id, event_date, from_status, to_status, source, note, created_at)
+                     VALUES (?1, ?2, ?3, ?4, 'email-sync', ?5, ?6)",
+                    params![
+                        u.existing_id,
+                        u.event_date.trim(),
+                        from_status,
+                        u.to_status.trim(),
+                        &note,
+                        &now
+                    ],
+                )
+                .map_err(|e| format!("Insert status_event for #{} failed: {e}", u.existing_id))?;
+                updated_ids.push(u.existing_id);
+            }
+        }
+
+        let mut inserted_ids = Vec::new();
+        for ins in inserts {
+            let src_label = if ins.sources.is_empty() {
+                "email".to_string()
+            } else {
+                ins.sources.join("+")
+            };
+            let via = if ins.via.trim().is_empty() {
+                "Direct"
+            } else {
+                ins.via.trim()
+            };
+            let note: String = format!("Auto-synced from {src_label}: {}", ins.subject.trim())
+                .chars()
+                .take(300)
+                .collect();
+            tx.execute(
+                "INSERT INTO applications (job_id, applied_date, company, role, score_label, status, via, url, notes, pdf_status, report_ref, created_at, updated_at)
+                 VALUES (NULL, ?1, ?2, ?3, '—', ?4, ?5, '', ?6, '—', '—', ?7, ?7)",
+                params![
+                    ins.date.trim(),
+                    ins.company.trim(),
+                    ins.role.trim(),
+                    ins.status.trim(),
+                    via,
+                    &note,
+                    &now
+                ],
+            )
+            .map_err(|e| format!("Insert email-sync application failed: {e}"))?;
+            let new_id = tx.last_insert_rowid();
+            let event_note: String = ins.subject.trim().chars().take(240).collect();
+            tx.execute(
+                "INSERT INTO status_events (application_id, event_date, from_status, to_status, source, note, created_at)
+                 VALUES (?1, ?2, '-', ?3, 'email-sync', ?4, ?5)",
+                params![new_id, ins.date.trim(), ins.status.trim(), &event_note, &now],
+            )
+            .map_err(|e| format!("Insert initial status_event for #{new_id} failed: {e}"))?;
+            inserted_ids.push(new_id);
+        }
+
+        tx.commit()
+            .map_err(|e| format!("Commit apply_email_sync tx failed: {e}"))?;
+
+        Ok(EmailSyncApplyResult {
+            applied_updates: updated_ids.len(),
+            applied_inserts: inserted_ids.len(),
+            updated_ids,
+            inserted_ids,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_db_path(name: &str) -> std::path::PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("jw-{name}-{}-{nanos}.db", std::process::id()))
+    }
+
+    #[test]
+    fn apply_email_sync_updates_and_inserts_with_status_events() {
+        let path = temp_db_path("email-sync");
+        let repo = WorkbenchRepository::open(&path).expect("open temp db");
+
+        {
+            let guard = repo.conn.lock().unwrap();
+            guard
+                .execute(
+                    "INSERT INTO applications (id, job_id, applied_date, company, role, score_label, status, via, url, notes, pdf_status, report_ref, created_at, updated_at)
+                     VALUES (10, NULL, '2026-01-10', 'Acme Corp', 'Junior IT Support', '—', 'Applied', 'SEEK', '', '', '—', '—', '2026-01-10T00:00:00Z', '2026-01-10T00:00:00Z')",
+                    [],
+                )
+                .unwrap();
+        }
+
+        let result = repo
+            .apply_email_sync(
+                &[EmailSyncUpdateInput {
+                    existing_id: 10,
+                    from_status: "Applied".to_string(),
+                    to_status: "Rejected".to_string(),
+                    event_date: "2026-01-20".to_string(),
+                    sources: vec!["stalwart".to_string()],
+                    subject: "Update on your application".to_string(),
+                }],
+                &[EmailSyncInsertInput {
+                    date: "2026-01-22".to_string(),
+                    company: "Beta Tech".to_string(),
+                    role: "Systems Administrator".to_string(),
+                    status: "Applied".to_string(),
+                    via: "Direct".to_string(),
+                    sources: vec!["gmail".to_string()],
+                    subject: "Thank you for applying".to_string(),
+                }],
+            )
+            .expect("apply_email_sync");
+
+        assert_eq!(result.applied_updates, 1);
+        assert_eq!(result.applied_inserts, 1);
+        assert_eq!(result.updated_ids, vec![10]);
+        assert_eq!(result.inserted_ids.len(), 1);
+
+        let guard = repo.conn.lock().unwrap();
+        let updated_status: String = guard
+            .query_row("SELECT status FROM applications WHERE id = 10", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(updated_status, "Rejected");
+
+        let inserted_company: String = guard
+            .query_row(
+                "SELECT company FROM applications WHERE id = ?1",
+                params![result.inserted_ids[0]],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(inserted_company, "Beta Tech");
+
+        let event_count: i64 = guard
+            .query_row(
+                "SELECT COUNT(*) FROM status_events WHERE source = 'email-sync'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(event_count, 2);
+
+        drop(guard);
+        drop(repo);
+        let _ = std::fs::remove_file(path);
     }
 }

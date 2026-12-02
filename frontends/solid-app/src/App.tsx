@@ -552,6 +552,11 @@ export function App() {
             client={client}
             refreshTick={analyticsRefreshTick()}
             onOpenLogApply={() => setApplyTarget({ open: true, job: null })}
+            onApplicationsChanged={() => {
+              setAnalyticsRefreshTick((t) => t + 1);
+              void loadApplicationCount();
+              void loadCatalog(filterParams());
+            }}
           />
         }
       >

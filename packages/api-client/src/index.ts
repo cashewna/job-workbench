@@ -52,6 +52,57 @@ export type ProfileSettingsUpdateRequest = components['schemas']['ProfileSetting
 
 export type JobSort = 'rating' | 'fit' | 'loc' | 'closes' | 'posted';
 
+export type EmailSyncSource = 'gmail' | 'stalwart' | 'all';
+
+export interface EmailSyncUpdate {
+  existingId: number;
+  company: string;
+  role: string;
+  fromStatus: string;
+  toStatus: string;
+  eventDate: string;
+  sources: Array<'gmail' | 'stalwart'>;
+  subject: string;
+}
+
+export interface EmailSyncInsert {
+  date: string;
+  company: string;
+  role: string;
+  status: string;
+  via: string;
+  sources: Array<'gmail' | 'stalwart'>;
+  subject: string;
+}
+
+export interface EmailSyncPreviewRequest {
+  source: EmailSyncSource;
+  since?: string;
+}
+
+export interface EmailSyncPreviewResponse {
+  mode: 'dry-run' | 'apply';
+  source: EmailSyncSource;
+  dbPath: string;
+  scannedMessages: number;
+  classifiedEvents: number;
+  alreadyTracked: number;
+  updates: EmailSyncUpdate[];
+  inserts: EmailSyncInsert[];
+}
+
+export interface EmailSyncApplyRequest {
+  updates: EmailSyncUpdate[];
+  inserts: EmailSyncInsert[];
+}
+
+export interface EmailSyncApplyResponse {
+  appliedUpdates: number;
+  appliedInserts: number;
+  updatedIds: number[];
+  insertedIds: number[];
+}
+
 export interface ListJobsParams {
   sector?: Sector;
   hills?: boolean;
@@ -327,5 +378,21 @@ export class WorkbenchApiClient {
 
   exportJobsCsv(): Promise<string> {
     return this.requestText('/api/export/jobs.csv');
+  }
+
+  previewEmailSync(req: EmailSyncPreviewRequest): Promise<EmailSyncPreviewResponse> {
+    return this.requestJson<EmailSyncPreviewResponse>('/api/sync/emails/preview', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(req),
+    });
+  }
+
+  applyEmailSync(req: EmailSyncApplyRequest): Promise<EmailSyncApplyResponse> {
+    return this.requestJson<EmailSyncApplyResponse>('/api/sync/emails/apply', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(req),
+    });
   }
 }
