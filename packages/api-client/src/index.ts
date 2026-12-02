@@ -103,6 +103,18 @@ export interface EmailSyncApplyResponse {
   insertedIds: number[];
 }
 
+export interface UpdateApplicationStatusRequest {
+  status: string;
+  note?: string;
+}
+
+export interface UpdateApplicationStatusResponse {
+  id: number;
+  fromStatus: string;
+  toStatus: string;
+  updatedAt: string;
+}
+
 export interface ListJobsParams {
   sector?: Sector;
   hills?: boolean;
@@ -394,5 +406,19 @@ export class WorkbenchApiClient {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(req),
     });
+  }
+
+  updateApplicationStatus(
+    id: number,
+    req: UpdateApplicationStatusRequest,
+  ): Promise<UpdateApplicationStatusResponse> {
+    return this.requestJson<UpdateApplicationStatusResponse>(
+      `/api/applications/${encodeURIComponent(String(id))}/status`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(req),
+      },
+    );
   }
 }

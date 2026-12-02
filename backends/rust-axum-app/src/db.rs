@@ -63,6 +63,15 @@ pub struct EmailSyncApplyResult {
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ApplicationStatusUpdateResult {
+    pub id: i64,
+    pub from_status: String,
+    pub to_status: String,
+    pub updated_at: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EvidenceRecord {
     pub id: i64,
     pub application_id: i64,
@@ -1632,6 +1641,60 @@ impl WorkbenchRepository {
             inserted_ids,
         })
     }
+
+    pub fn update_application_status(
+        &self,
+        id: i64,
+        new_status: &str,
+        note: Option<&str>,
+    ) -> Result<Option<ApplicationStatusUpdateResult>, String> {
+        let now = now_iso();
+        let event_date = &now[..10];
+        let to_status = new_status.trim().to_string();
+        let mut guard = self.conn.lock().map_err(|e| format!("DB lock poisoned: {e}"))?;
+
+        let existing: Option<String> = guard
+            .query_row(
+                "SELECT status FROM applications WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|e| format!("Lookup application #{id} failed: {e}"))?;
+
+        let Some(from_status) = existing else {
+            return Ok(None);
+        };
+
+        let tx = guard
+            .transaction()
+            .map_err(|e| format!("Begin update_application_status tx failed: {e}"))?;
+        tx.execute(
+            "UPDATE applications SET status = ?1, updated_at = ?2 WHERE id = ?3",
+            params![&to_status, &now, id],
+        )
+        .map_err(|e| format!("Update application #{id} status failed: {e}"))?;
+
+        if from_status != to_status {
+            let clean_note: String = note.unwrap_or("").trim().chars().take(240).collect();
+            tx.execute(
+                "INSERT INTO status_events (application_id, event_date, from_status, to_status, source, note, created_at)
+                 VALUES (?1, ?2, ?3, ?4, 'manual-ui', ?5, ?6)",
+                params![id, event_date, &from_status, &to_status, &clean_note, &now],
+            )
+            .map_err(|e| format!("Insert manual status_event for #{id} failed: {e}"))?;
+        }
+
+        tx.commit()
+            .map_err(|e| format!("Commit update_application_status tx failed: {e}"))?;
+
+        Ok(Some(ApplicationStatusUpdateResult {
+            id,
+            from_status,
+            to_status,
+            updated_at: now,
+        }))
+    }
 }
 
 #[cfg(test)]
@@ -1713,6 +1776,57 @@ mod tests {
             )
             .unwrap();
         assert_eq!(event_count, 2);
+
+        drop(guard);
+        drop(repo);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn update_application_status_persists_and_logs_event() {
+        let path = temp_db_path("status-update");
+        let repo = WorkbenchRepository::open(&path).expect("open temp db");
+
+        {
+            let guard = repo.conn.lock().unwrap();
+            guard
+                .execute(
+                    "INSERT INTO applications (id, job_id, applied_date, company, role, score_label, status, via, url, notes, pdf_status, report_ref, created_at, updated_at)
+                     VALUES (55, NULL, '2026-07-03', 'TAFE NSW', 'Business Systems Support Helpdesk Officer', '—', 'Interview', 'SEEK', '', '', '—', '—', '2026-07-03T00:00:00Z', '2026-07-03T00:00:00Z')",
+                    [],
+                )
+                .unwrap();
+        }
+
+        let missing = repo
+            .update_application_status(9999, "Rejected", None)
+            .expect("missing id");
+        assert!(missing.is_none());
+
+        let updated = repo
+            .update_application_status(55, "Rejected after interview", Some("Final round outcome"))
+            .expect("update id 55")
+            .expect("should exist");
+        assert_eq!(updated.id, 55);
+        assert_eq!(updated.from_status, "Interview");
+        assert_eq!(updated.to_status, "Rejected after interview");
+
+        let guard = repo.conn.lock().unwrap();
+        let status: String = guard
+            .query_row("SELECT status FROM applications WHERE id = 55", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(status, "Rejected after interview");
+
+        let (ev_from, ev_to, ev_src): (String, String, String) = guard
+            .query_row(
+                "SELECT from_status, to_status, source FROM status_events WHERE application_id = 55",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(ev_from, "Interview");
+        assert_eq!(ev_to, "Rejected after interview");
+        assert_eq!(ev_src, "manual-ui");
 
         drop(guard);
         drop(repo);

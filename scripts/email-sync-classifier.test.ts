@@ -405,4 +405,29 @@ describe('deduplicateEvents and reconcileWithDatabase', () => {
     expect(res!.company).toBe('Precision IT');
     expect(res!.subject).not.toContain('\n');
   });
+
+  test('does not downgrade Rejected after interview on Interview or Applied emails', () => {
+    const dbRows: ExistingApplicationRow[] = [
+      {
+        id: 55,
+        appliedDate: '2026-07-03',
+        company: 'TAFE NSW',
+        role: 'Business Systems Support Helpdesk Officer',
+        status: 'Rejected after interview',
+      },
+    ];
+    const invite = classifyEmail(
+      msg({
+        source: 'gmail',
+        date: '2026-07-16',
+        from: 'TAFE NSW Careers <jobs@tafensw.edu.au>',
+        subject: 'Invite to Interview – Business Systems Support Helpdesk Officer',
+        body: 'Congratulations, you have been invited to interview for Business Systems Support Helpdesk Officer.',
+      }),
+    )!;
+    const plan = reconcileWithDatabase([invite], dbRows);
+    expect(plan.updates.length).toBe(0);
+    expect(plan.inserts.length).toBe(0);
+    expect(plan.alreadyTracked).toBe(1);
+  });
 });

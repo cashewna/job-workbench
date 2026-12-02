@@ -105,4 +105,28 @@ describe('buildSankeyLayout', () => {
     expect(layout.nodes[0]!.y + layout.nodes[0]!.height).toBeLessThan(layout.nodes[1]!.y);
     expect(layout.ribbons.length).toBe(2);
   });
+
+  test('separates Rejected after interview from Rejected without interview in metrics and Sankey', () => {
+    expect(classifyOutcome('Rejected after interview')).toBe('rejected_after_interview');
+    expect(classifyOutcome('Unsuccessful after final round')).toBe('rejected_after_interview');
+
+    const rows: ApplicationAnalyticsRow[] = [
+      row({ num: 1, date: '2026-07-03', status: 'Rejected after interview' }),
+      row({ num: 2, date: '2026-07-05', status: 'Rejected' }),
+      row({ num: 3, date: '2026-07-06', status: 'Applied' }),
+    ];
+
+    const metrics = computeFunnelMetrics(rows);
+    expect(metrics.counts.rejected_after_interview).toBe(1);
+    expect(metrics.counts.rejected).toBe(1);
+    expect(metrics.counts.no_reply).toBe(1);
+    expect(metrics.responseRatePct).toBe(66.7);
+
+    const layout = buildSankeyLayout(metrics, { width: 640, height: 240, includeEvaluated: false });
+    expect(layout.nodes.map((n) => n.label)).toEqual([
+      'No reply: 1',
+      'Rejected after interview: 1',
+      'Rejected without interview: 1',
+    ]);
+  });
 });

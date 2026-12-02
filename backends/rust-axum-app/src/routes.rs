@@ -324,6 +324,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/jobs/{id}/intel", put(put_job_intel))
         .route("/api/state", get(get_state).post(post_state))
         .route("/api/apply", post(post_apply))
+        .route("/api/applications/{id}/status", patch(patch_application_status))
         .route("/api/applications/{id}/evidence", post(post_application_evidence))
         .route(
             "/api/applications/{id}/evidence/{filename}",
@@ -1686,4 +1687,43 @@ async fn post_sync_emails_apply(
     let inserts = body.inserts;
     let result = run_blocking(move || repo.apply_email_sync(&updates, &inserts)).await?;
     Ok(Json(json!(result)))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateApplicationStatusRequest {
+    status: String,
+    #[serde(default)]
+    note: Option<String>,
+}
+
+async fn patch_application_status(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<i64>,
+    Json(body): Json<UpdateApplicationStatusRequest>,
+) -> Result<Json<Value>, ApiError> {
+    if id <= 0 {
+        return Err(ApiError::bad_request(
+            "INVALID_APPLICATION_ID",
+            "Application id must be positive",
+        ));
+    }
+    let trimmed = body.status.trim().to_string();
+    if trimmed.is_empty() || trimmed.chars().count() > 80 {
+        return Err(ApiError::bad_request(
+            "INVALID_STATUS",
+            "status must be 1..80 characters",
+        ));
+    }
+    let note = body.note;
+    let repo = state.repo.clone();
+    let updated =
+        run_blocking(move || repo.update_application_status(id, &trimmed, note.as_deref())).await?;
+    let Some(res) = updated else {
+        return Err(ApiError::not_found(
+            "APPLICATION_NOT_FOUND",
+            format!("Application #{id} not found"),
+        ));
+    };
+    Ok(Json(json!(res)))
 }

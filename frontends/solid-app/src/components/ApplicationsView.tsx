@@ -35,8 +35,19 @@ function toAnalyticsRow(r: EffortRow): ApplicationAnalyticsRow {
   };
 }
 
+const APPLICATION_STATUS_OPTIONS = [
+  'Evaluated',
+  'Applied',
+  'Screening',
+  'Interview',
+  'Rejected after interview',
+  'Offer',
+  'Rejected',
+  'Withdrawn',
+] as const;
+
 function statusTagClass(bucket: OutcomeBucket): string {
-  if (bucket === 'rejected') return 'tag-danger';
+  if (bucket === 'rejected' || bucket === 'rejected_after_interview') return 'tag-danger';
   if (bucket === 'interview' || bucket === 'offer') return 'tag-fresh';
   if (bucket === 'screening') return 'tag-applied';
   if (bucket === 'evaluated') return 'tag-tracker';
@@ -53,6 +64,7 @@ export function ApplicationsView(props: ApplicationsViewProps) {
   const [errorMsg, setErrorMsg] = createSignal('');
   const [syncSource, setSyncSource] = createSignal<'gmail' | 'stalwart' | null>(null);
   const [syncNotice, setSyncNotice] = createSignal('');
+  const [savingIds, setSavingIds] = createSignal<number[]>([]);
 
   const [includeEvaluated, setIncludeEvaluated] = createSignal(false);
   const [bucketFilter, setBucketFilter] = createSignal<OutcomeBucket | ''>('');
@@ -85,6 +97,28 @@ export function ApplicationsView(props: ApplicationsViewProps) {
       void loadApplications(qFrom, qTo);
     },
   );
+
+  async function handleStatusChange(item: EffortRow, nextStatus: string) {
+    if (nextStatus === item.status) return;
+    const prevStatus = item.status;
+    setErrorMsg('');
+    setSavingIds((prev) => (prev.includes(item.num) ? prev : [...prev, item.num]));
+    setRows((prev) =>
+      prev.map((row) => (row.num === item.num ? { ...row, status: nextStatus } : row)),
+    );
+    try {
+      const res = await props.client.updateApplicationStatus(item.num, { status: nextStatus });
+      setSyncNotice(`Updated #${item.num} ${item.company}: ${res.fromStatus} → ${res.toStatus}`);
+      props.onApplicationsChanged?.();
+    } catch (err) {
+      setRows((prev) =>
+        prev.map((row) => (row.num === item.num ? { ...row, status: prevStatus } : row)),
+      );
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to update status');
+    } finally {
+      setSavingIds((prev) => prev.filter((id) => id !== item.num));
+    }
+  }
 
   function applyPreset(next: 'all' | '90d' | '30d') {
     setPreset(next);
@@ -299,7 +333,9 @@ export function ApplicationsView(props: ApplicationsViewProps) {
         <div class="insp-score-item">
           <span class="insp-score-label">Screening / Interview</span>
           <strong class="insp-score-num is-high">
-            {metrics().counts.screening + metrics().counts.interview}
+            {metrics().counts.screening +
+              metrics().counts.interview +
+              metrics().counts.rejected_after_interview}
           </strong>
         </div>
         <div class="insp-score-item">
@@ -308,7 +344,9 @@ export function ApplicationsView(props: ApplicationsViewProps) {
         </div>
         <div class="insp-score-item">
           <span class="insp-score-label">Rejected</span>
-          <strong class="insp-score-num">{metrics().counts.rejected}</strong>
+          <strong class="insp-score-num">
+            {metrics().counts.rejected + metrics().counts.rejected_after_interview}
+          </strong>
         </div>
         <div class="insp-score-item">
           <span class="insp-score-label">Response Rate</span>
@@ -606,7 +644,25 @@ export function ApplicationsView(props: ApplicationsViewProps) {
                         </Show>
                       </td>
                       <td>
-                        <span class={`tag ${statusTagClass(bucket())}`}>{item.status}</span>
+                        <select
+                          class={`status-select ${statusTagClass(bucket())}`}
+                          data-testid={`app-status-select-${item.num}`}
+                          aria-label={`Status for ${item.company} - ${item.role}`}
+                          value={item.status}
+                          disabled={savingIds().includes(item.num)}
+                          onChange={(e) => void handleStatusChange(item, e.currentTarget.value)}
+                        >
+                          <Show
+                            when={
+                              !APPLICATION_STATUS_OPTIONS.some((opt) => opt === item.status)
+                            }
+                          >
+                            <option value={item.status}>{item.status}</option>
+                          </Show>
+                          <For each={APPLICATION_STATUS_OPTIONS}>
+                            {(opt) => <option value={opt}>{opt}</option>}
+                          </For>
+                        </select>
                       </td>
                       <td>
                         <Show

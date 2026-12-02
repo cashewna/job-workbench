@@ -74,6 +74,7 @@ const STATUS_RANK: Record<string, number> = {
   withdrawn: 2,
   screening: 3,
   interview: 4,
+  'rejected after interview': 5,
   rejected: 5,
   offer: 6,
 };

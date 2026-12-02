@@ -3,6 +3,7 @@ export type OutcomeBucket =
   | 'screening'
   | 'interview'
   | 'offer'
+  | 'rejected_after_interview'
   | 'rejected'
   | 'withdrawn'
   | 'evaluated';
@@ -76,6 +77,7 @@ const OUTCOME_ORDER: readonly {
   { bucket: 'screening', prefix: 'Screening / OA', tone: 'info' },
   { bucket: 'interview', prefix: 'Interview', tone: 'success' },
   { bucket: 'offer', prefix: 'Offer', tone: 'success' },
+  { bucket: 'rejected_after_interview', prefix: 'Rejected after interview', tone: 'danger' },
   { bucket: 'rejected', prefix: 'Rejected without interview', tone: 'danger' },
   { bucket: 'withdrawn', prefix: 'Withdrawn', tone: 'neutral' },
   { bucket: 'evaluated', prefix: 'Evaluated (not sent)', tone: 'purple' },
@@ -86,6 +88,13 @@ export function classifyOutcome(status: string): OutcomeBucket {
   const s = status.trim().toLowerCase();
   if (!s || s === 'applied' || s === 'pending' || s === 'submitted' || s.includes('no reply')) {
     return 'no_reply';
+  }
+  if (
+    (s.includes('reject') || s.includes('unsuccessful') || s.includes('declin')) &&
+    !s.includes('without interview') &&
+    (s.includes('interview') || s.includes('onsite') || s.includes('final'))
+  ) {
+    return 'rejected_after_interview';
   }
   if (s.includes('reject') || s.includes('unsuccessful') || s.includes('declin')) {
     return 'rejected';
@@ -115,6 +124,7 @@ export function computeFunnelMetrics(rows: readonly ApplicationAnalyticsRow[]): 
     screening: 0,
     interview: 0,
     offer: 0,
+    rejected_after_interview: 0,
     rejected: 0,
     withdrawn: 0,
     evaluated: 0,
@@ -140,7 +150,7 @@ export function computeFunnelMetrics(rows: readonly ApplicationAnalyticsRow[]): 
     } else {
       point.sent++;
       if (bucket === 'no_reply' || bucket === 'withdrawn') point.pending++;
-      else if (bucket === 'rejected') point.rejected++;
+      else if (bucket === 'rejected' || bucket === 'rejected_after_interview') point.rejected++;
       else point.progressed++;
     }
   }
@@ -148,7 +158,12 @@ export function computeFunnelMetrics(rows: readonly ApplicationAnalyticsRow[]): 
   const totalLogged = rows.length;
   const evaluated = counts.evaluated;
   const sent = totalLogged - evaluated;
-  const responded = counts.screening + counts.interview + counts.offer + counts.rejected;
+  const responded =
+    counts.screening +
+    counts.interview +
+    counts.offer +
+    counts.rejected_after_interview +
+    counts.rejected;
   const responseRatePct = sent > 0 ? Math.round((responded / sent) * 1000) / 10 : 0;
 
   const monthlySeries = Array.from(byMonth.values()).sort((a, b) =>
