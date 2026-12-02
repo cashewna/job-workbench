@@ -356,26 +356,25 @@ export function App() {
     <div class="app-shell">
       <header class="topbar">
         <div class="topbar-left">
-          <div class="brand-mark" aria-hidden="true">JW</div>
           <h1 class="brand-title">job-workbench</h1>
-          <span class="runtime-pill">
-            <span class="status-dot" aria-hidden="true" />
-            <span data-testid="runtime-badge">{runtime()}</span>
+          <span
+            class={`runtime-pill${runtime() === 'offline' ? ' is-offline' : ''}`}
+            data-testid="runtime-badge"
+          >
+            {runtime()}
           </span>
-          <span class="badge hide-compact">SolidJS 2</span>
         </div>
 
-        <button
-          type="button"
-          class="cmd-trigger"
-          data-testid="btn-command-palette"
-          onClick={() => setShowCommandPalette(true)}
-        >
-          <span class="cmd-trigger-text">Jump or command…</span>
-          <span class="kbd">⌘K</span>
-        </button>
-
         <div class="topbar-right">
+          <button
+            type="button"
+            class="btn btn-ghost"
+            data-testid="btn-command-palette"
+            title="Command Palette (⌘K)"
+            onClick={() => setShowCommandPalette(true)}
+          >
+            ⌘K
+          </button>
           <button
             type="button"
             class="btn"
@@ -609,9 +608,11 @@ export function App() {
                         rel="noreferrer"
                         onClick={() => setOpenMenu('none')}
                       >
-                        <span class={resume.exists ? 'dot-ready' : 'dot-missing'} />
                         <strong class="resume-key">{resume.key}</strong>
                         <span class="resume-file">{resume.file}</span>
+                        <span class={resume.exists ? 'resume-status-ready' : 'resume-status-missing'}>
+                          {resume.exists ? 'PDF' : 'Missing'}
+                        </span>
                       </a>
                     )}
                   </For>
@@ -736,14 +737,11 @@ export function App() {
           <div class="queue-meta-bar">
             <div class="queue-meta-left">
               <span>Triage Queue</span>
-              <span class="badge" data-testid="jobs-shown-count">
+              <span class="meta-count" data-testid="jobs-shown-count">
                 {shownJobs().length}
                 {hasMore() ? '+' : ''} shown
               </span>
             </div>
-            <span class="queue-kbd-hint">
-              <span class="kbd">J</span>/<span class="kbd">K</span> nav · <span class="kbd">S</span> save · <span class="kbd">X</span> skip · <span class="kbd">A</span> apply
-            </span>
           </div>
 
           <div class="queue-scroll">

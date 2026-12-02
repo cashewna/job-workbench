@@ -186,7 +186,6 @@ export function CommandPalette(props: CommandPaletteProps) {
         onKeyDown={handleKeyDown}
       >
         <div class="cmd-input-wrap">
-          <span class="kbd">⌘K</span>
           <input
             ref={inputRef}
             type="text"
@@ -215,7 +214,7 @@ export function CommandPalette(props: CommandPaletteProps) {
                 <span style={{ overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' }}>
                   {item.label}
                 </span>
-                <span class="kbd">{item.meta}</span>
+                <span class="cmd-item-meta">{item.meta}</span>
               </button>
             )}
           </For>

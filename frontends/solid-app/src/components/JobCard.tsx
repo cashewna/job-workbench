@@ -16,10 +16,36 @@ interface JobCardProps {
 
 const TRIAGE_OPTIONS: readonly TriageStatus[] = ['Todo', 'Saved', 'Skip'];
 
+function formatTrackerStatus(
+  status: string,
+  trackerNum?: number | null,
+): { label: string; title: string; tone: 'applied' | 'reviewed' } {
+  const numPart = trackerNum ? ` #${trackerNum}` : '';
+  const lower = status.toLowerCase();
+  if (lower === 'applied') {
+    return {
+      label: `Applied${numPart}`,
+      title: `Logged in Application Tracker${numPart} as Applied`,
+      tone: 'applied',
+    };
+  }
+  if (lower === 'evaluated') {
+    return {
+      label: `Tracker${numPart}: Evaluated`,
+      title: `In Application Tracker${numPart} — reviewed/evaluated, not yet applied`,
+      tone: 'reviewed',
+    };
+  }
+  return {
+    label: `Tracker${numPart}: ${status}`,
+    title: `Application Tracker${numPart} status: ${status}`,
+    tone: 'reviewed',
+  };
+}
+
 export function JobCard(props: JobCardProps) {
   const scoreClass = () =>
     props.job.rating >= 4.4 ? 'high' : props.job.rating >= 3.8 ? 'mid' : 'low';
-  const fitBarWidth = () => `${Math.max(0, Math.min(100, (props.job.fitScore / 5) * 100))}%`;
   const primaryLink = () => props.job.links[0]?.url;
 
   return (
@@ -33,9 +59,6 @@ export function JobCard(props: JobCardProps) {
         <div class="score-val">{props.job.rating.toFixed(1)}</div>
         <div class="score-sub">
           F{props.job.fitScore.toFixed(1)} · L{props.job.locScore.toFixed(1)}
-        </div>
-        <div class="score-bar" aria-hidden="true">
-          <i style={{ width: fitBarWidth() }} />
         </div>
       </div>
 
@@ -55,15 +78,24 @@ export function JobCard(props: JobCardProps) {
               )}
             </Show>
           </h3>
-          <span class="badge badge-accent">{props.job.sector}</span>
-          <Show when={props.job.fresh}>
-            <span class="badge badge-success">Fresh</span>
-          </Show>
           <Show when={props.job.urgent}>
-            <span class="badge badge-warning">Urgent</span>
+            <span class="tag tag-warn">Urgent</span>
+          </Show>
+          <Show when={props.job.fresh}>
+            <span class="tag tag-fresh">Fresh</span>
           </Show>
           <Show when={props.job.trackerStatus}>
-            {(status) => <span class="badge">{status()}</span>}
+            {(status) => {
+              const t = () => formatTrackerStatus(status(), props.job.trackerNum);
+              return (
+                <span
+                  class={`tag ${t().tone === 'applied' ? 'tag-applied' : 'tag-tracker'}`}
+                  title={t().title}
+                >
+                  {t().label}
+                </span>
+              );
+            }}
           </Show>
         </div>
 
@@ -72,11 +104,15 @@ export function JobCard(props: JobCardProps) {
           <span class="meta-sep" aria-hidden="true">·</span>
           <span>{props.job.location}</span>
           <Show when={props.job.hills}>
-            <span class="badge badge-success">{props.homeLabel || 'Local Zone'}</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span class="meta-local">{props.homeLabel || 'Local Zone'}</span>
           </Show>
           <Show when={!props.job.hills && props.job.metroCbd}>
-            <span class="badge">{props.metroLabel || 'Direct Transit'}</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span>{props.metroLabel || 'Direct Transit'}</span>
           </Show>
+          <span class="meta-sep" aria-hidden="true">·</span>
+          <span>{props.job.sector}</span>
         </div>
 
         <Show when={props.job.salary || props.job.workType}>
@@ -98,15 +134,12 @@ export function JobCard(props: JobCardProps) {
         </Show>
 
         <div class="job-card-foot">
-          <div class="badge-row">
-            <span class="badge">{props.job.resumeTrack}</span>
-            <Show when={props.job.licenceRisk}>
-              <span class="badge badge-warning">Licence</span>
-            </Show>
+          <div class="card-meta-foot">
+            <span class="meta-quiet">{props.job.resumeTrack}</span>
             <For each={props.job.links}>
               {(link) => (
                 <a
-                  class="badge"
+                  class="meta-link"
                   href={link.url}
                   target="_blank"
                   rel="noreferrer"
@@ -118,6 +151,9 @@ export function JobCard(props: JobCardProps) {
             </For>
             <Show when={props.job.timing}>
               {(timing) => <span class="meta-quiet">{timing()}</span>}
+            </Show>
+            <Show when={props.job.licenceRisk}>
+              <span class="tag tag-warn">Licence</span>
             </Show>
           </div>
 
@@ -160,7 +196,7 @@ export function JobCard(props: JobCardProps) {
             </button>
             <button
               type="button"
-              class="btn btn-xs btn-primary"
+              class="btn btn-xs"
               data-testid="btn-log-apply"
               onClick={() => props.onLogApply(props.job)}
             >

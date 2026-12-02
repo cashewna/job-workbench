@@ -114,8 +114,6 @@ export function JobInspector(props: JobInspectorProps) {
     );
   });
 
-  const pct = (score: number) => `${Math.max(0, Math.min(100, (score / 5) * 100))}%`;
-
   return (
     <aside class="inspector-pane" data-testid="job-inspector" aria-label="Job Inspector">
       <Show
@@ -148,13 +146,17 @@ export function JobInspector(props: JobInspectorProps) {
                       <span class="meta-sep" aria-hidden="true">·</span>
                       <span>{job().location}</span>
                       <Show when={job().hills}>
-                        <span class="badge badge-success">{props.homeLabel}</span>
+                        <span class="meta-sep" aria-hidden="true">·</span>
+                        <span class="meta-local">{props.homeLabel}</span>
                       </Show>
                       <Show when={!job().hills && job().metroCbd}>
-                        <span class="badge">{props.metroLabel}</span>
+                        <span class="meta-sep" aria-hidden="true">·</span>
+                        <span>{props.metroLabel}</span>
                       </Show>
+                      <span class="meta-sep" aria-hidden="true">·</span>
+                      <span>{job().sector}</span>
                     </div>
-                    <Show when={job().salary || job().workType}>
+                    <Show when={job().salary || job().workType || job().trackerStatus}>
                       <div class="insp-sub-secondary">
                         <Show when={job().salary}>
                           {(s) => <span class="meta-pay">{s()}</span>}
@@ -164,6 +166,27 @@ export function JobInspector(props: JobInspectorProps) {
                         </Show>
                         <Show when={job().workType}>
                           {(w) => <span>{w()}</span>}
+                        </Show>
+                        <Show when={job().trackerStatus}>
+                          {(status) => (
+                            <>
+                              <Show when={job().salary || job().workType}>
+                                <span class="meta-sep" aria-hidden="true">·</span>
+                              </Show>
+                              <span
+                                class="meta-quiet"
+                                title={
+                                  status().toLowerCase() === 'evaluated'
+                                    ? 'In Application Tracker — reviewed/evaluated, not yet applied'
+                                    : `Application Tracker status: ${status()}`
+                                }
+                              >
+                                {status().toLowerCase() === 'applied'
+                                  ? `Applied${job().trackerNum ? ` #${job().trackerNum}` : ''}`
+                                  : `Tracker${job().trackerNum ? ` #${job().trackerNum}` : ''}: ${status()}${status().toLowerCase() === 'evaluated' ? ' (not yet applied)' : ''}`}
+                              </span>
+                            </>
+                          )}
                         </Show>
                       </div>
                     </Show>
@@ -182,32 +205,23 @@ export function JobInspector(props: JobInspectorProps) {
                   </Show>
                 </div>
 
-                <div class="insp-metrics">
-                  <div class="metric-card">
-                    <div class="metric-label">Composite Rating</div>
-                    <div
-                      class="metric-val"
-                      style={{ color: ratingHigh() ? 'var(--success)' : 'var(--fg)' }}
-                    >
-                      {job().rating.toFixed(1)} / 5.0
-                    </div>
-                    <div class={`metric-bar${ratingHigh() ? ' success' : ''}`}>
-                      <i style={{ width: pct(job().rating) }} />
-                    </div>
+                <div class="insp-score-strip">
+                  <div class="insp-score-item">
+                    <span class="insp-score-label">Rating</span>
+                    <strong class={`insp-score-num${ratingHigh() ? ' is-high' : ''}`}>
+                      {job().rating.toFixed(1)}
+                    </strong>
+                    <span class="insp-score-denom">/ 5.0</span>
                   </div>
-                  <div class="metric-card">
-                    <div class="metric-label">Role Fit Score</div>
-                    <div class="metric-val">{job().fitScore.toFixed(1)} / 5.0</div>
-                    <div class="metric-bar">
-                      <i style={{ width: pct(job().fitScore) }} />
-                    </div>
+                  <div class="insp-score-item">
+                    <span class="insp-score-label">Fit</span>
+                    <strong class="insp-score-num">{job().fitScore.toFixed(1)}</strong>
+                    <span class="insp-score-denom">/ 5.0</span>
                   </div>
-                  <div class="metric-card">
-                    <div class="metric-label">Transit / Location</div>
-                    <div class="metric-val">{job().locScore.toFixed(1)} / 5.0</div>
-                    <div class="metric-bar success">
-                      <i style={{ width: pct(job().locScore) }} />
-                    </div>
+                  <div class="insp-score-item">
+                    <span class="insp-score-label">Transit</span>
+                    <strong class="insp-score-num">{job().locScore.toFixed(1)}</strong>
+                    <span class="insp-score-denom">/ 5.0</span>
                   </div>
                 </div>
 
@@ -264,13 +278,13 @@ export function JobInspector(props: JobInspectorProps) {
                         <Show when={matchedResume()}>
                           {(res) => (
                             <a
-                              class="badge badge-success"
+                              class="btn btn-xs btn-ghost"
                               href={props.client.resumeUrl(res().file)}
                               target="_blank"
                               rel="noreferrer"
                               title={res().file}
                             >
-                              PDF: {res().key}
+                              Resume: {res().key} &nearr;
                             </a>
                           )}
                         </Show>
@@ -402,15 +416,24 @@ export function JobInspector(props: JobInspectorProps) {
 
                 <Show when={activeTab() === 'overview'}>
                   <div class="insp-panel">
-                    <div class="badge-row">
-                      <span class="badge badge-accent">{job().sector}</span>
-                      <span class="badge">Track: {job().resumeTrack}</span>
-                      <span class="badge">CL: {job().clMode}</span>
-                      <Show when={job().timing}>{(t) => <span class="badge">{t()}</span>}</Show>
-                      <Show when={job().fresh}><span class="badge badge-success">Fresh</span></Show>
-                      <Show when={job().urgent}><span class="badge badge-warning">Urgent</span></Show>
+                    <div class="card-meta-foot">
+                      <span>{job().sector}</span>
+                      <span class="meta-sep" aria-hidden="true">·</span>
+                      <span>Track: {job().resumeTrack}</span>
+                      <span class="meta-sep" aria-hidden="true">·</span>
+                      <span>CL: {job().clMode}</span>
+                      <Show when={job().timing}>
+                        {(t) => (
+                          <>
+                            <span class="meta-sep" aria-hidden="true">·</span>
+                            <span>{t()}</span>
+                          </>
+                        )}
+                      </Show>
+                      <Show when={job().fresh}><span class="tag tag-fresh">Fresh</span></Show>
+                      <Show when={job().urgent}><span class="tag tag-warn">Urgent</span></Show>
                       <Show when={job().licenceRisk}>
-                        <span class="badge badge-warning">Licence check</span>
+                        <span class="tag tag-warn">Licence check</span>
                       </Show>
                     </div>
                     <Show when={job().note}>
@@ -444,49 +467,55 @@ export function JobInspector(props: JobInspectorProps) {
                   <button
                     type="button"
                     class="btn btn-danger-outline"
+                    title="Skip (X)"
                     disabled={props.busy}
                     onClick={() => props.onTriage(job().id, 'Skip')}
                   >
-                    Skip <span class="kbd">X</span>
+                    Skip
                   </button>
                   <button
                     type="button"
                     class={`btn${job().triageStatus === 'Saved' ? ' btn-active' : ''}`}
+                    title="Save (S)"
                     disabled={props.busy}
                     onClick={() => props.onTriage(job().id, 'Saved')}
                   >
-                    Save <span class="kbd">S</span>
+                    Save
                   </button>
                   <button
                     type="button"
                     class={`btn${job().triageStatus === 'Todo' ? ' btn-active' : ''}`}
+                    title="Todo (T)"
                     disabled={props.busy}
                     onClick={() => props.onTriage(job().id, 'Todo')}
                   >
-                    Todo <span class="kbd">T</span>
+                    Todo
                   </button>
                 </div>
                 <div class="btn-row">
                   <button
                     type="button"
                     class="btn"
+                    title="Open Quick-Swap drawer (Q)"
                     onClick={() => props.onOpenQuickSwap(job())}
                   >
-                    Drawer <span class="kbd">Q</span>
+                    Drawer
                   </button>
                   <button
                     type="button"
                     class="btn"
+                    title="Open JD Intel modal (I)"
                     onClick={() => props.onOpenIntel(job())}
                   >
-                    Modal Intel <span class="kbd">I</span>
+                    Modal Intel
                   </button>
                   <button
                     type="button"
                     class="btn btn-primary"
+                    title="Log Apply (A)"
                     onClick={() => props.onLogApply(job())}
                   >
-                    Log Apply <span class="kbd">A</span>
+                    Log Apply
                   </button>
                 </div>
               </footer>
