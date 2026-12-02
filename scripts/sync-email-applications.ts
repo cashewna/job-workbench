@@ -159,7 +159,7 @@ def decode_hdr(val):
             parts.append(chunk.decode(enc or "utf-8", errors="replace"))
         else:
             parts.append(chunk)
-    return "".join(parts).strip()
+    return re.sub(r"[\r\n]+\s*", " ", "".join(parts)).strip()
 
 def strip_html(raw):
     text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)

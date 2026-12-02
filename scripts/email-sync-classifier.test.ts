@@ -389,4 +389,20 @@ describe('deduplicateEvents and reconcileWithDatabase', () => {
     expect(plan.inserts.length).toBe(0);
     expect(plan.alreadyTracked).toBe(2);
   });
+
+  test('unfolds RFC 2822 folded headers before extracting SEEK company and role', () => {
+    const res = classifyEmail(
+      msg({
+        source: 'gmail',
+        date: '2025-02-02',
+        from: 'SEEK <noreply@seek.com.au>',
+        subject: 'Application update for IT Service Desk Officer | Hybrid Work from\r\n Home Role at Precision IT',
+        body: 'Hi Krishna, it appears your application for IT Service Desk Officer | Hybrid Work from Home Role advertised by Precision IT is unlikely to progress further',
+      }),
+    );
+    expect(res).not.toBeNull();
+    expect(res!.status).toBe('Rejected');
+    expect(res!.company).toBe('Precision IT');
+    expect(res!.subject).not.toContain('\n');
+  });
 });

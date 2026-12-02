@@ -277,7 +277,10 @@ function extractCompanyAndRole(
 
 /** Classifies a raw email into a job-application pipeline event, or null if noise. */
 export function classifyEmail(raw: RawEmailMessage): ClassifiedApplicationEmail | null {
-  if (NOISE_SENDER_RE.test(raw.from) || NOISE_SUBJECT_RE.test(raw.subject)) {
+  const from = raw.from.replace(/\s+/g, ' ').trim();
+  const subject = raw.subject.replace(/\s+/g, ' ').trim();
+
+  if (NOISE_SENDER_RE.test(from) || NOISE_SUBJECT_RE.test(subject)) {
     return null;
   }
 
@@ -287,7 +290,7 @@ export function classifyEmail(raw: RawEmailMessage): ClassifiedApplicationEmail 
   }
 
   // Strip conditional ATS status explanations (e.g. Microsoft iCIMS "If you see the job moved to an Archived state...")
-  const textForOutcome = normalizePlainText(`${raw.subject} ${bodyText}`).replace(
+  const textForOutcome = normalizePlainText(`${subject} ${bodyText}`).replace(
     /if you see the job moved to an archived state[\s\S]{0,240}?not selected for the role\.?/gi,
     ' ',
   );
@@ -302,7 +305,7 @@ export function classifyEmail(raw: RawEmailMessage): ClassifiedApplicationEmail 
 
   if (!status) return null;
 
-  const { company, role } = extractCompanyAndRole(raw.from, raw.subject, bodyText);
+  const { company, role } = extractCompanyAndRole(from, subject, bodyText);
   const snippet = bodyText.slice(0, 180);
 
   return {
@@ -313,9 +316,9 @@ export function classifyEmail(raw: RawEmailMessage): ClassifiedApplicationEmail 
     company,
     role,
     status,
-    subject: raw.subject.trim(),
-    from: raw.from.trim(),
-    via: inferVia(raw.from, raw.subject),
+    subject,
+    from,
+    via: inferVia(from, subject),
     snippet,
   };
 }
