@@ -4,7 +4,10 @@ node_modules
 .git
 benchmarks
 data
-tests
+tests/*
+!tests/e2e
+tests/e2e/*
+!tests/e2e/package.json
 __bitmapfile
 __bootsec
 __mftshort
