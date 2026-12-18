@@ -11,7 +11,7 @@ COPY tests/e2e/package.json ./tests/e2e/package.json
 RUN npm ci --workspace=@job-workbench/solid-app --include-workspace-root --ignore-scripts
 RUN npm --workspace=@job-workbench/solid-app run build
 
-FROM rust:1.86-slim-bookworm AS backend
+FROM rust:1-slim-bookworm AS backend
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev pkg-config && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY backends/rust-axum-app ./backends/rust-axum-app
