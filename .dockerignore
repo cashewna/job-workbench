@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+**/target
+.git
+benchmarks
+data
+tests
+__bitmapfile
+__bootsec
+__mftshort
+*.log
+_part*
