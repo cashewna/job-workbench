@@ -159,6 +159,23 @@ export interface ResolveBaseUrlOptions {
   globalBase?: string;
   envBase?: string;
   fallback?: string;
+  origin?: string;
+}
+
+const DEV_FRONTEND_PORTS = new Set(['5173', '5174', '5175', '4173', '4174', '4175']);
+
+function sameOriginFallback(rawOrigin: string): string | undefined {
+  const trimmed = rawOrigin.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && !DEV_FRONTEND_PORTS.has(parsed.port)) {
+      return parsed.origin;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 export function resolveApiBaseUrl(options?: ResolveBaseUrlOptions): string {
@@ -175,11 +192,18 @@ export function resolveApiBaseUrl(options?: ResolveBaseUrlOptions): string {
       : typeof window !== 'undefined'
         ? (window as unknown as { __WORKBENCH_API_BASE__?: string }).__WORKBENCH_API_BASE__
         : undefined;
+  const browserOrigin =
+    options?.origin !== undefined
+      ? options.origin
+      : typeof window !== 'undefined'
+        ? window.location.origin
+        : '';
   const candidate =
     queryApi?.trim() ||
     winOverride?.trim() ||
     options?.envBase?.trim() ||
     options?.fallback?.trim() ||
+    sameOriginFallback(browserOrigin) ||
     'http://127.0.0.1:4325';
   return candidate.replace(/\/+$/, '');
 }

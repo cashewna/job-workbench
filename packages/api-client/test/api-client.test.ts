@@ -16,6 +16,13 @@ test('resolveApiBaseUrl prioritizes ?api= query param, global override, vite env
   assert.equal(resolveApiBaseUrl({ search: '?api=http://127.0.0.1:4999/' }), 'http://127.0.0.1:4999');
   assert.equal(resolveApiBaseUrl({ globalBase: 'http://127.0.0.1:4888/' }), 'http://127.0.0.1:4888');
   assert.equal(resolveApiBaseUrl({ envBase: 'http://127.0.0.1:4777/' }), 'http://127.0.0.1:4777');
+  assert.equal(resolveApiBaseUrl({ origin: 'https://job.internal.khong.dev' }), 'https://job.internal.khong.dev');
+  assert.equal(resolveApiBaseUrl({ origin: 'http://127.0.0.1:4325' }), 'http://127.0.0.1:4325');
+  assert.equal(resolveApiBaseUrl({ origin: 'http://localhost:5174' }), 'http://127.0.0.1:4325');
+  assert.equal(
+    resolveApiBaseUrl({ search: '?api=http://127.0.0.1:4999/', origin: 'https://job.internal.khong.dev' }),
+    'http://127.0.0.1:4999',
+  );
   assert.equal(resolveApiBaseUrl({}), 'http://127.0.0.1:4325');
 });
 
