@@ -53,6 +53,7 @@ async fn spawn_server(static_dir: Option<PathBuf>) -> (String, PathBuf) {
         config: cfg,
         http: Client::builder().build().expect("build reqwest client"),
         scrape_running: Arc::new(AtomicBool::new(false)),
+        prune_running: Arc::new(AtomicBool::new(false)),
         overrides_cache: Arc::new(RwLock::new(None)),
     };
 

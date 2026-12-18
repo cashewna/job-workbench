@@ -20,6 +20,7 @@ async fn main() {
             .build()
             .expect("Failed building reqwest Client"),
         scrape_running: Arc::new(AtomicBool::new(false)),
+        prune_running: Arc::new(AtomicBool::new(false)),
         overrides_cache: Arc::new(RwLock::new(None)),
     };
 

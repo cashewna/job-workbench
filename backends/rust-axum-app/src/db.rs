@@ -1695,6 +1695,73 @@ impl WorkbenchRepository {
             updated_at: now,
         }))
     }
+
+    pub fn list_open_jobs_for_prune(&self) -> Result<Vec<PruneCandidate>, String> {
+        let guard = self.conn.lock().map_err(|e| format!("DB lock poisoned: {e}"))?;
+        let mut stmt = guard
+            .prepare(
+                "SELECT j.id, j.portal, j.external_id, j.canonical_url, j.company, j.role,
+                        j.closes_date, j.triage_status
+                 FROM jobs j
+                 LEFT JOIN job_intel i ON i.job_id = j.id
+                 WHERE COALESCE(i.closed, 0) = 0
+                 ORDER BY j.created_at ASC",
+            )
+            .map_err(|e| format!("Prepare list_open_jobs_for_prune failed: {e}"))?;
+
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(PruneCandidate {
+                    id: row.get(0)?,
+                    portal: row
+                        .get::<_, Option<String>>(1)?
+                        .unwrap_or_else(|| "Other".to_string()),
+                    external_id: row.get(2)?,
+                    canonical_url: row.get(3)?,
+                    company: row.get(4)?,
+                    role: row.get(5)?,
+                    closes_date: row.get::<_, Option<String>>(6)?.unwrap_or_default(),
+                    triage_status: row
+                        .get::<_, Option<String>>(7)?
+                        .unwrap_or_else(|| "Todo".to_string()),
+                })
+            })
+            .map_err(|e| format!("Query list_open_jobs_for_prune failed: {e}"))?;
+
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r.map_err(|e| format!("Read prune candidate row failed: {e}"))?);
+        }
+        Ok(out)
+    }
+
+    pub fn mark_job_closed(&self, job_id: &str) -> Result<bool, String> {
+        let now = now_iso();
+        let guard = self.conn.lock().map_err(|e| format!("DB lock poisoned: {e}"))?;
+        let changed = guard
+            .execute(
+                "INSERT INTO job_intel (job_id, closed, source, updated_at)
+                 VALUES (?1, 1, 'prune-stale', ?2)
+                 ON CONFLICT(job_id) DO UPDATE SET
+                    closed = 1,
+                    updated_at = excluded.updated_at",
+                params![job_id, now],
+            )
+            .map_err(|e| format!("Mark job {job_id} closed failed: {e}"))?;
+        Ok(changed > 0)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct PruneCandidate {
+    pub id: String,
+    pub portal: String,
+    pub external_id: Option<String>,
+    pub canonical_url: String,
+    pub company: String,
+    pub role: String,
+    pub closes_date: String,
+    pub triage_status: String,
 }
 
 #[cfg(test)]

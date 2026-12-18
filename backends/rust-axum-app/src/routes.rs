@@ -10,6 +10,7 @@ use crate::domain::types::{CatalogCounts, CatalogJob, JdIntel, JobInput, TriageS
 use crate::domain::typst_builder::{MAX_WORKFORCE_BYTES, default_month_period};
 use crate::domain::url::{normalize_seek_url, validate_http_url};
 use crate::error::ApiError;
+use crate::services::prune::{PruneRequest, PruneResponse, prune_stale_jobs};
 use crate::services::seek::{ScrapeFetchError, fetch_seek_search_items, lookup_job_metadata};
 use crate::services::typst::compile_effort_pdf;
 use axum::{
@@ -48,6 +49,7 @@ pub struct AppState {
     pub config: Arc<WorkbenchConfig>,
     pub http: Client,
     pub scrape_running: Arc<AtomicBool>,
+    pub prune_running: Arc<AtomicBool>,
     pub overrides_cache: Arc<RwLock<Option<ProfileOverrides>>>,
 }
 
@@ -321,6 +323,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/jobs/lookup", post(post_jobs_lookup))
         .route("/api/jobs/add", post(post_jobs_add))
         .route("/api/jobs/scrape", post(post_jobs_scrape))
+        .route("/api/jobs/prune-stale", post(post_jobs_prune_stale))
         .route("/api/jobs/{id}/triage", patch(patch_job_triage))
         .route("/api/jobs/{id}/intel", put(put_job_intel))
         .route("/api/state", get(get_state).post(post_state))
@@ -862,6 +865,42 @@ async fn post_jobs_scrape(
             Err(ApiError::internal("SCRAPE_FAILED", msg))
         }
     }
+}
+
+async fn post_jobs_prune_stale(
+    State(state): State<AppState>,
+    body_bytes: axum::body::Bytes,
+) -> Result<Json<PruneResponse>, ApiError> {
+    if state
+        .prune_running
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err(ApiError::conflict(
+            "PRUNE_IN_PROGRESS",
+            "Stale job prune already in progress",
+        ));
+    }
+    let _reset_guard = ScrapeFlagReset(state.prune_running.clone());
+
+    let req: PruneRequest = if body_bytes.is_empty() {
+        PruneRequest::default()
+    } else {
+        serde_json::from_slice(&body_bytes)
+            .map_err(|e| ApiError::bad_request("INVALID_JSON", format!("Invalid JSON body: {e}")))?
+    };
+
+    let today_iso = state.config.effective_today_iso(None);
+    let res = prune_stale_jobs(
+        state.repo.clone(),
+        state.http.clone(),
+        today_iso,
+        req,
+    )
+    .await
+    .map_err(|e| ApiError::internal("PRUNE_FAILED", e))?;
+
+    Ok(Json(res))
 }
 
 async fn patch_job_triage(
