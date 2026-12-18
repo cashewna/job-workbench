@@ -310,7 +310,8 @@ pub fn build_router(state: AppState) -> Router {
         ])
         .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION]);
 
-    Router::new()
+    let has_static = state.config.static_dir.is_some();
+    let router = Router::new()
         .route("/health/live", get(health_live))
         .route("/health/ready", get(health_ready))
         .route("/api/profile", get(get_profile))
@@ -337,10 +338,123 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/effort-pdf/{filename}", get(get_effort_pdf))
         .route("/api/resumes/{filename}", get(get_resume))
         .route("/api/export/tracker.md", get(get_export_tracker_md))
-        .route("/api/export/jobs.csv", get(get_export_jobs_csv))
+        .route("/api/export/jobs.csv", get(get_export_jobs_csv));
+
+    let router = if has_static {
+        router.fallback(serve_static_fallback)
+    } else {
+        router
+    };
+
+    router
         .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
         .layer(cors)
         .with_state(state)
+}
+
+async fn serve_static_fallback(State(state): State<AppState>, uri: axum::http::Uri) -> Response {
+    let raw_path = uri.path();
+    if raw_path == "/api"
+        || raw_path.starts_with("/api/")
+        || raw_path == "/health"
+        || raw_path.starts_with("/health/")
+    {
+        return json_not_found();
+    }
+
+    let Some(static_dir) = &state.config.static_dir else {
+        return json_not_found();
+    };
+    let Ok(canonical_root) = fs::canonicalize(static_dir) else {
+        return json_not_found();
+    };
+
+    let trimmed = raw_path.trim_start_matches('/');
+    if trimmed.contains("..") || trimmed.contains('\\') || trimmed.contains('\0') {
+        return json_not_found();
+    }
+
+    let rel = if trimmed.is_empty() {
+        "index.html"
+    } else {
+        trimmed
+    };
+
+    let candidate = canonical_root.join(rel);
+    if let Ok(canonical_file) = fs::canonicalize(&candidate)
+        && canonical_file.starts_with(&canonical_root)
+        && canonical_file.is_file()
+    {
+        return serve_static_file(&canonical_file, rel);
+    }
+
+    // SPA fallback for extensionless client-side routes
+    let last_segment = rel.rsplit('/').next().unwrap_or(rel);
+    if !last_segment.contains('.') {
+        let index_path = canonical_root.join("index.html");
+        if let Ok(canonical_index) = fs::canonicalize(&index_path)
+            && canonical_index.starts_with(&canonical_root)
+            && canonical_index.is_file()
+        {
+            return serve_static_file(&canonical_index, "index.html");
+        }
+    }
+
+    json_not_found()
+}
+
+fn json_not_found() -> Response {
+    let body = serde_json::json!({
+        "error": "NOT_FOUND",
+        "message": "Route not found"
+    })
+    .to_string();
+    Response::builder()
+        .status(StatusCode::NOT_FOUND)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body))
+        .unwrap()
+}
+
+fn serve_static_file(path: &Path, rel: &str) -> Response {
+    let Ok(bytes) = fs::read(path) else {
+        return json_not_found();
+    };
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+
+    let content_type = match ext.as_str() {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "application/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "ico" => "image/x-icon",
+        "json" => "application/json; charset=utf-8",
+        "woff2" => "font/woff2",
+        "woff" => "font/woff",
+        "wasm" => "application/wasm",
+        "map" => "application/json",
+        "txt" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    };
+
+    let mut builder = Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type);
+
+    if rel.starts_with("assets/") {
+        builder = builder.header(header::CACHE_CONTROL, "public, max-age=31536000, immutable");
+    } else if ext == "html" {
+        builder = builder.header(header::CACHE_CONTROL, "no-cache");
+    }
+
+    builder.body(Body::from(bytes)).unwrap()
 }
 
 async fn run_blocking<T, F>(f: F) -> Result<T, ApiError>

@@ -17,6 +17,7 @@ pub struct WorkbenchConfig {
     pub seek_base_url: String,
     pub today_override: String,
     pub runtime_name: String,
+    pub static_dir: Option<PathBuf>,
 }
 
 impl WorkbenchConfig {
@@ -58,6 +59,10 @@ impl WorkbenchConfig {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| default_runtime_name.to_string());
+        let static_dir = match std::env::var("WORKBENCH_STATIC_DIR") {
+            Ok(v) if !v.trim().is_empty() => Some(resolve_path(&cwd, v.trim())),
+            _ => None,
+        };
 
         Self {
             host,
@@ -69,6 +74,7 @@ impl WorkbenchConfig {
             seek_base_url,
             today_override,
             runtime_name,
+            static_dir,
         }
     }
 

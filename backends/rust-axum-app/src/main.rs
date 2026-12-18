@@ -32,13 +32,24 @@ async fn main() {
         .await
         .expect("Failed binding TCP listener");
 
-    println!(
-        "[{}] listening on http://{}:{} (db={})",
-        cfg.runtime_name,
-        cfg.host,
-        cfg.port,
-        cfg.db_path.display()
-    );
+    if let Some(static_dir) = &cfg.static_dir {
+        println!(
+            "[{}] listening on http://{}:{} (db={}, static={})",
+            cfg.runtime_name,
+            cfg.host,
+            cfg.port,
+            cfg.db_path.display(),
+            static_dir.display()
+        );
+    } else {
+        println!(
+            "[{}] listening on http://{}:{} (db={})",
+            cfg.runtime_name,
+            cfg.host,
+            cfg.port,
+            cfg.db_path.display()
+        );
+    }
 
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
