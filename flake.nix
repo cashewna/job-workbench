@@ -54,6 +54,15 @@
               export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.zlib pkgs.stdenv.cc.cc.lib ]}:''${LD_LIBRARY_PATH:-}"
             '';
           };
+
+          run = pkgs.mkShell {
+            packages = [
+              pkgs.nodejs_26
+              pkgs.typst
+              pkgs.sqlite
+              pkgs.curl
+            ];
+          };
         });
     };
 }

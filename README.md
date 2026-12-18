@@ -54,6 +54,22 @@ To use the workbench with your own commute rubric, fit keywords, candidate conta
 
 ---
 
+## One-Command Launch (No Heavy Toolchain Download)
+
+Launch the workbench locally with a single command. It automatically picks your prebuilt `rust-axum` binary (serving the frontend on the same port via `WORKBENCH_STATIC_DIR`) or falls back to `node` (`node-hono`), uses XDG data/profile directories (`~/.local/share/job-workbench`, `~/.config/job-workbench/personal` or `profiles/example`), and avoids downloading the full benchmark Nix shell:
+
+```bash
+npm start
+# or directly:
+./scripts/launch.sh --frontend solid --backend auto --port 4325
+```
+
+If your host does not have `node` or `typst` installed, use the minimal Nix runtime shell (`nodejs_26`, `typst`, `sqlite`, `curl`) instead of the full benchmark `default` shell:
+
+```bash
+nix develop .#run --command ./scripts/launch.sh
+```
+
 ## Quickstart (Pinned Nix DevShell)
 
 The [`flake.nix`](flake.nix) DevShell provides reproducible pinned toolchains: OpenJDK 27, GraalVM CE 25, Maven, Node 26, Bun 1.4, Rust/Cargo + Clippy, Typst 0.15.1, SQLite 3.54, k6, hyperfine, and headless Chromium.

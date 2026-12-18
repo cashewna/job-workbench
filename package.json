@@ -11,6 +11,7 @@
     "tests/e2e"
   ],
   "scripts": {
+    "start": "bash scripts/launch.sh",
     "generate:api": "npm --workspace=@job-workbench/api-client run generate",
     "typecheck:packages": "npm --workspace=@job-workbench/api-client run typecheck && npm --workspace=@job-workbench/quick-apply run typecheck",
     "typecheck:scripts": "tsc -p tsconfig.scripts.json --noEmit",
